@@ -6,7 +6,8 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test"
+    "test": "ng test --exclude=**/*.integration.spec.ts",
+    "check:supabase": "ng test --watch=false --include=**/supabase.integration.spec.ts"
   },
   "private": true,
   "packageManager": "npm@10.9.2",
@@ -20,6 +21,7 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "@supabase/supabase-js": "^2.120.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },

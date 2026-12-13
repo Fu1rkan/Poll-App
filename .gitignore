@@ -8,6 +8,7 @@ node_modules/
 
 # Local configuration and credentials
 /AGENTS.md
+/src/environments/environment.ts
 .env
 .env.*
 !.env.example
