@@ -1,0 +1,29 @@
+# Dependencies, builds and caches
+node_modules/
+.angular/
+/dist/
+/out-tsc/
+/coverage/
+*.tsbuildinfo
+
+# Local configuration and credentials
+/AGENTS.md
+.env
+.env.*
+!.env.example
+.npmrc
+*.key
+*.pem
+*.pfx
+
+# Editors and temporary files
+.vscode/
+.idea/
+.history/
+/tmp/
+*.log
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db
