@@ -1,0 +1,35 @@
+<button
+  #trigger
+  class="trigger"
+  type="button"
+  aria-haspopup="listbox"
+  [attr.aria-expanded]="isOpen()"
+  [attr.aria-controls]="isOpen() ? menuId : null"
+  [attr.aria-describedby]="selectedValue() ? menuId + '-selection' : null"
+  [disabled]="options().length === 0"
+  (click)="toggle()"
+>
+  <span>{{ buttonText() }}</span>
+  <span class="arrow" aria-hidden="true"></span>
+</button>
+
+@if (isOpen()) {
+  <div class="menu" role="listbox" [id]="menuId" [attr.aria-label]="buttonText()">
+    @for (option of options(); track option) {
+      <button
+        #item
+        type="button"
+        role="option"
+        tabindex="-1"
+        [attr.aria-selected]="option === selectedValue()"
+        (click)="select(option)"
+      >
+        {{ option }}
+      </button>
+    }
+  </div>
+}
+
+@if (selectedValue(); as value) {
+  <span class="selected-value" [id]="menuId + '-selection'">{{ value }}</span>
+}

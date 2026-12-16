@@ -1,0 +1,96 @@
+:host {
+  display: inline-block;
+  position: relative;
+  width: 206px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+button,
+.selected-value {
+  font-family: 'Mulish', sans-serif;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+button {
+  width: 100%;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+}
+
+.trigger {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px 4px 10px;
+  color: var(--color-white);
+  font-size: 18px;
+  font-weight: 700;
+
+  &:enabled:hover,
+  &[aria-expanded='true'] {
+    background-color: #d9d9d91f;
+
+    .arrow {
+      background-color: var(--color-primary-orange);
+    }
+  }
+
+  &[aria-expanded='true'] .arrow {
+    transform: rotate(180deg);
+  }
+}
+
+.arrow {
+  flex: 0 0 24px;
+  height: 24px;
+  background-color: var(--color-white);
+  mask: url('../../../../public/assets/icons/arrow-drop-down.svg') center / contain no-repeat;
+}
+
+.menu button,
+.selected-value {
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.28px;
+}
+
+.selected-value {
+  display: block;
+  margin-top: 4px;
+  padding: 4px 4px 4px 10px;
+  color: var(--color-primary-orange);
+}
+
+.menu {
+  position: absolute;
+  z-index: 1;
+  left: 0;
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  max-height: min(16rem, 50dvh);
+  margin-top: 4px;
+  padding: 8px 4px;
+  overflow-y: auto;
+  border-radius: 6px;
+  background-color: var(--color-white);
+
+  button {
+    display: block;
+    padding: 4px;
+    color: var(--color-primary-purple);
+
+    &:hover,
+    &[aria-selected='true'] {
+      background-color: #f4e9fb;
+    }
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+  }
+}

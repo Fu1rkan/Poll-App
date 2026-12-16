@@ -1,0 +1,104 @@
+.input-field,
+.answer-option {
+  color: var(--color-primary-purple);
+  font-family: 'Mulish', sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.input-field {
+  width: 100%;
+  min-width: 0;
+  min-height: 37px;
+  padding: 7px 13px;
+  border: none;
+  border-radius: 5px 20px 5px 5px;
+  background-color: var(--color-button-text-light);
+
+  &:focus {
+    background-color: var(--color-filter-background);
+  }
+}
+
+textarea.input-field {
+  resize: vertical;
+}
+
+.input-field:focus-visible,
+input:is([type='checkbox'], [type='radio']):focus-visible {
+  outline-color: var(--color-primary-purple);
+  box-shadow: 0 0 0 3px var(--color-card-background);
+}
+
+input:is([type='checkbox'], [type='radio']) {
+  appearance: none;
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--color-primary-purple);
+  border-radius: 3px;
+  background-color: var(--color-card-background);
+
+  &:enabled {
+    cursor: pointer;
+  }
+
+  &:enabled:hover:not(:checked) {
+    background-color: var(--color-choice-hover);
+    border-color: var(--color-card-background);
+  }
+
+  &:checked {
+    background-color: var(--color-primary-orange);
+  }
+
+  @media (forced-colors: active) {
+    appearance: auto;
+  }
+}
+
+input[type='checkbox']:checked {
+  background-image: url('../../public/assets/icons/checkmark.svg');
+  background-position: center;
+  background-size: 10px auto;
+  background-repeat: no-repeat;
+}
+
+input[type='radio'] {
+  border-radius: 50%;
+
+  &:checked {
+    background-image: radial-gradient(circle, var(--color-primary-purple) 3px, transparent 3.5px);
+  }
+}
+
+.answer-option {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-inline: 4px;
+  border-radius: 3px;
+  cursor: pointer;
+
+  &:hover:has(> input:enabled) {
+    background-color: var(--color-answer-hover);
+  }
+
+  &:has(> input:disabled) {
+    pointer-events: none;
+    opacity: 0.6;
+  }
+
+  > span {
+    display: flex;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  strong {
+    flex-shrink: 0;
+    font-weight: 700;
+  }
+}
