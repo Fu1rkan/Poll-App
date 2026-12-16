@@ -41,6 +41,39 @@ describe('Home surveys', () => {
     return { fixture, host, active, past, list, selectCategory, getSurveys };
   }
 
+  it('opens a fresh draft from the hero after closing with Cancel', async ({ onTestFinished }) => {
+    const { fixture, host, getSurveys } = await renderHome();
+    const trigger = host.querySelector<HTMLButtonElement>('app-hero button')!;
+    const showModal = HTMLDialogElement.prototype.showModal;
+    HTMLDialogElement.prototype.showModal = vi.fn();
+    onTestFinished(() => {
+      HTMLDialogElement.prototype.showModal = showModal;
+    });
+
+    trigger.click();
+    await fixture.whenStable();
+    const dialog = host.querySelector('dialog')!;
+    expect(dialog.showModal).toHaveBeenCalledTimes(1);
+    expect(dialog.querySelector('h2')?.textContent).toBe('Create new survey');
+    expect(dialog.querySelector<HTMLButtonElement>('.primary-button')?.disabled).toBe(true);
+
+    const title = dialog.querySelector('input')!;
+    title.value = 'Weekend plans';
+    title.dispatchEvent(new Event('input'));
+    dialog.close = vi.fn(() => {
+      dialog.dispatchEvent(new Event('close'));
+    });
+    dialog.querySelector<HTMLButtonElement>('[aria-label="Cancel"]')!.click();
+    await fixture.whenStable();
+    expect(dialog.close).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('dialog')).toBeNull();
+
+    trigger.click();
+    await fixture.whenStable();
+    expect(host.querySelector<HTMLInputElement>('dialog input')?.value).toBe('');
+    expect(getSurveys).toHaveBeenCalledTimes(1);
+  });
+
   it('shows loading and then an empty state without an error', async () => {
     const getSurveys = vi.fn<SurveyService['getSurveys']>().mockResolvedValue([]);
     const { fixture, host } = createHome(getSurveys);

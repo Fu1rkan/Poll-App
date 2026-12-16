@@ -1,0 +1,76 @@
+<dialog #dialog aria-labelledby="create-survey-title" closedby="any" (close)="closed.emit()">
+  <header>
+    <div>
+      <span class="draft">Draft</span>
+      <h2 id="create-survey-title">Create new survey</h2>
+    </div>
+    <button
+      type="button"
+      class="secondary-button"
+      aria-label="Cancel"
+      autofocus
+      (click)="dialog.close()"
+    >
+      <span class="cancel-label">Cancel</span>
+      <span class="close-icon" aria-hidden="true">×</span>
+    </button>
+  </header>
+
+  <form class="form-area" [formGroup]="form">
+    <div class="survey-details">
+      <div class="field name-field">
+        <label for="survey-name">Survey name <span aria-hidden="true">*</span></label>
+        <input id="survey-name" class="input-field" type="text" formControlName="title" required />
+        <button
+          type="button"
+          class="clear-field"
+          aria-label="Clear survey name"
+          (click)="form.controls.title.reset()"
+        >
+          <img src="assets/icons/delete.svg" alt="" width="18" height="20" />
+        </button>
+      </div>
+
+      <app-dropdown
+        buttonText="Choose category *"
+        [options]="categories"
+        [selectedValue]="form.controls.category.value"
+        (selectionChange)="selectCategory($event)"
+      />
+
+      <div class="field">
+        <label for="end-date">Set end date <span>(optional)</span></label>
+        <input id="end-date" class="input-field" type="date" formControlName="endDate" />
+        <button
+          type="button"
+          class="clear-field"
+          aria-label="Clear end date"
+          (click)="form.controls.endDate.reset()"
+        >
+          <img src="assets/icons/delete.svg" alt="" width="18" height="20" />
+        </button>
+      </div>
+    </div>
+
+    <div class="field description-field">
+      <label for="survey-description">Describing text <span>(optional)</span></label>
+      <textarea
+        id="survey-description"
+        class="input-field"
+        formControlName="description"
+      ></textarea>
+      <button
+        type="button"
+        class="clear-field"
+        aria-label="Clear description"
+        (click)="form.controls.description.reset()"
+      >
+        <img src="assets/icons/delete.svg" alt="" width="18" height="20" />
+      </button>
+    </div>
+  </form>
+
+  <footer>
+    <button type="button" class="primary-button" disabled>Publish</button>
+  </footer>
+</dialog>

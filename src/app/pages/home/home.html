@@ -1,6 +1,6 @@
 <app-header />
 <main>
-  <app-hero />
+  <app-hero (newSurveyRequested)="creatingSurvey.set(true)" />
 
   <section class="surveys" aria-labelledby="surveys-heading">
     <h2 id="surveys-heading">Your surveys</h2>
@@ -34,3 +34,8 @@
     }
   </section>
 </main>
+@if (creatingSurvey()) {
+  @defer (on immediate) {
+    <app-create-survey-dialog (closed)="creatingSurvey.set(false)" />
+  }
+}

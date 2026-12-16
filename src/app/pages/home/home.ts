@@ -1,6 +1,7 @@
 import { Component, computed, inject, resource, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { interval, map } from 'rxjs';
+import { CreateSurveyDialog } from '../../components/create-survey-dialog/create-survey-dialog';
 import { Header } from '../../components/header/header';
 import { Hero } from '../../components/hero/hero';
 import { HighlightCard } from '../../components/highlight-card/highlight-card';
@@ -11,13 +12,14 @@ import type { SurveyCategory } from '../../models/survey-category';
 import { SurveyService } from '../../services/survey-service';
 
 @Component({
-  imports: [Header, Hero, HighlightCard, SurveyFilter, SurveyList],
+  imports: [Header, Hero, CreateSurveyDialog, HighlightCard, SurveyFilter, SurveyList],
   selector: 'app-home',
   styleUrl: './home.scss',
   templateUrl: './home.html',
 })
 export class Home {
   private readonly surveyService = inject(SurveyService);
+  protected readonly creatingSurvey = signal(false);
   protected readonly surveys = resource({
     loader: ({ abortSignal }) => this.surveyService.getSurveys(abortSignal),
     defaultValue: [],
