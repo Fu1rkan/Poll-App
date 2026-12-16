@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { createSampleSurveys } from '../../pages/home/sample-surveys';
+import { createSampleSurveys } from '../../testing/sample-surveys';
 import { HighlightCard } from './highlight-card';
 
 describe('HighlightCard', () => {

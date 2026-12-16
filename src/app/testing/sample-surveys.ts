@@ -1,5 +1,5 @@
-import type { Survey } from '../../models/survey';
-import { surveyCategories } from '../../models/survey-category';
+import type { Survey } from '../models/survey';
+import { surveyCategories } from '../models/survey-category';
 
 export function createSampleSurveys(): Survey[] {
   const now = Date.now();

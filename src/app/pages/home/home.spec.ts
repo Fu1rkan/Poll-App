@@ -1,17 +1,28 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
+import { SurveyService } from '../../services/survey-service';
+import { createSampleSurveys } from '../../testing/sample-surveys';
 import { getEndingSoonSurveys, Home } from './home';
-import { createSampleSurveys } from './sample-surveys';
 
 describe('Home surveys', () => {
   afterEach(() => vi.useRealTimers());
 
-  function renderHome() {
-    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+  function createHome(
+    getSurveys = vi.fn<SurveyService['getSurveys']>().mockResolvedValue(createSampleSurveys()),
+  ) {
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: SurveyService, useValue: { getSurveys } }],
+    });
     const fixture = TestBed.createComponent(Home);
     const host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
+    return { fixture, host, getSurveys };
+  }
+
+  async function renderHome() {
+    const { fixture, host, getSurveys } = createHome();
+    await fixture.whenStable();
     const [active, past] = host.querySelectorAll<HTMLButtonElement>(
       'app-survey-filter .filter-button',
     );
@@ -27,8 +38,38 @@ describe('Home surveys', () => {
       fixture.detectChanges();
     }
 
-    return { fixture, host, active, past, list, selectCategory };
+    return { fixture, host, active, past, list, selectCategory, getSurveys };
   }
+
+  it('shows loading and then an empty state without an error', async () => {
+    const getSurveys = vi.fn<SurveyService['getSurveys']>().mockResolvedValue([]);
+    const { fixture, host } = createHome(getSurveys);
+    expect(host.querySelector('[role="status"]')?.textContent).toContain('Loading surveys');
+    expect(host.querySelector('app-survey-list')).toBeNull();
+
+    await fixture.whenStable();
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('No surveys available yet.');
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.querySelector('app-highlight-card')).toBeNull();
+    expect(getSurveys).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a failed request and displays the returned surveys', async () => {
+    const getSurveys = vi
+      .fn<SurveyService['getSurveys']>()
+      .mockRejectedValueOnce(new Error('Network error'))
+      .mockResolvedValueOnce(createSampleSurveys());
+    const { fixture, host } = createHome(getSurveys);
+    await fixture.whenStable();
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe("We couldn't load the surveys.");
+    expect(host.querySelector('app-survey-card')).toBeNull();
+
+    host.querySelector<HTMLButtonElement>('.survey-state button')!.click();
+    await fixture.whenStable();
+    expect(host.querySelector('.survey-state')).toBeNull();
+    expect(host.querySelectorAll('app-survey-card')).toHaveLength(10);
+    expect(getSurveys).toHaveBeenCalledTimes(2);
+  });
 
   it('only includes surveys with an end date strictly in the future', () => {
     const now = Date.now();
@@ -52,8 +93,8 @@ describe('Home surveys', () => {
     expect(surveys).toEqual([last, wellness, gaming, team]);
   });
 
-  it('lists only active surveys, including those without a deadline', () => {
-    const { list } = renderHome();
+  it('lists only active surveys, including those without a deadline', async () => {
+    const { list } = await renderHome();
     const samples = createSampleSurveys();
     expect(list.querySelectorAll('app-survey-card')).toHaveLength(10);
     for (const survey of samples) {
@@ -62,8 +103,8 @@ describe('Home surveys', () => {
     }
   });
 
-  it('switches the list without changing the highlights or deselecting both filters', () => {
-    const { fixture, host, active, past, list } = renderHome();
+  it('switches the list without changing the highlights or deselecting both filters', async () => {
+    const { fixture, host, active, past, list } = await renderHome();
     const highlights = host.querySelector('.highlights')!.textContent;
     const pressed = () => [active, past].map((button) => button.getAttribute('aria-pressed'));
     expect(pressed()).toEqual(['true', 'false']);
@@ -87,8 +128,8 @@ describe('Home surveys', () => {
     expect(list.textContent).not.toContain('Ended');
   });
 
-  it('remembers the category for each status and only resets the current one', () => {
-    const { fixture, host, active, past, list, selectCategory } = renderHome();
+  it('remembers the category for each status and only resets the current one', async () => {
+    const { fixture, host, active, past, list, selectCategory, getSurveys } = await renderHome();
     const highlights = host.querySelector('.highlights')!.textContent;
     const categories = () =>
       Array.from(list.querySelectorAll('.category'), (category) => category.textContent.trim());
@@ -119,10 +160,11 @@ describe('Home surveys', () => {
     fixture.detectChanges();
     expect(categories()).toEqual(['Team Activities', 'Team Activities']);
     expect(host.querySelector('.highlights')!.textContent).toBe(highlights);
+    expect(getSurveys).toHaveBeenCalledTimes(1);
   });
 
-  it('shows a category-specific empty state and restores the list on reset', () => {
-    const { fixture, past, list, selectCategory } = renderHome();
+  it('shows a category-specific empty state and restores the list on reset', async () => {
+    const { fixture, past, list, selectCategory } = await renderHome();
     past.click();
     fixture.detectChanges();
     selectCategory('Health & Wellness');
@@ -136,9 +178,9 @@ describe('Home surveys', () => {
     expect(list.querySelectorAll('app-survey-card')).toHaveLength(2);
   });
 
-  it('adds a survey to the open past list when its deadline is reached', () => {
+  it('adds a survey to the open past list when its deadline is reached', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-    const { fixture, past, list } = renderHome();
+    const { fixture, past, list, getSurveys } = await renderHome();
     past.click();
     fixture.detectChanges();
     vi.advanceTimersByTime(86_400_000 - 1);
@@ -150,11 +192,12 @@ describe('Home surveys', () => {
     expect(list.textContent).toContain('Next Team Event');
     expect(list.querySelectorAll('app-survey-card')).toHaveLength(3);
     expect(past.getAttribute('aria-pressed')).toBe('true');
+    expect(getSurveys).toHaveBeenCalledTimes(1);
   });
 
-  it('refreshes the highlights and removes expired surveys from the list', () => {
+  it('refreshes the highlights and removes expired surveys from the list', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-    const { fixture, host } = renderHome();
+    const { fixture, host } = await renderHome();
     const labels = () =>
       Array.from(host.querySelectorAll('app-highlight-card time'), (time) =>
         time.textContent.trim(),

@@ -4,22 +4,33 @@
 
   <section class="surveys" aria-labelledby="surveys-heading">
     <h2 id="surveys-heading">Your surveys</h2>
-    @if (endingSoonSurveys().length) {
-      <h3>Ending soon surveys</h3>
-      <ul class="highlights">
-        @for (survey of endingSoonSurveys(); track survey.id) {
-          <li>
-            <app-highlight-card [survey]="survey" [now]="now()" />
-          </li>
-        }
-      </ul>
+    @if (surveys.isLoading()) {
+      <p class="survey-state" role="status">Loading surveys…</p>
+    } @else if (surveys.error()) {
+      <div class="survey-state">
+        <p role="alert">We couldn't load the surveys.</p>
+        <button type="button" class="secondary-button" (click)="surveys.reload()">Try again</button>
+      </div>
+    } @else if (!surveys.value().length) {
+      <p class="survey-state" role="status">No surveys available yet.</p>
+    } @else {
+      @if (endingSoonSurveys().length) {
+        <h3>Ending soon surveys</h3>
+        <ul class="highlights">
+          @for (survey of endingSoonSurveys(); track survey.id) {
+            <li>
+              <app-highlight-card [survey]="survey" [now]="now()" />
+            </li>
+          }
+        </ul>
+      }
+      <app-survey-filter [(status)]="surveyStatus" [(category)]="categoryFilters[surveyStatus()]" />
+      <app-survey-list
+        [surveys]="filteredSurveys()"
+        [status]="surveyStatus()"
+        [category]="selectedCategory()"
+        [now]="now()"
+      />
     }
-    <app-survey-filter [(status)]="surveyStatus" [(category)]="categoryFilters[surveyStatus()]" />
-    <app-survey-list
-      [surveys]="filteredSurveys()"
-      [status]="surveyStatus()"
-      [category]="selectedCategory()"
-      [now]="now()"
-    />
   </section>
 </main>

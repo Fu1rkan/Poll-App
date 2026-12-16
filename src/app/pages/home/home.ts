@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, computed, inject, resource, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { interval, map } from 'rxjs';
 import { Header } from '../../components/header/header';
@@ -8,7 +8,7 @@ import { SurveyFilter } from '../../components/survey-filter/survey-filter';
 import { SurveyList } from '../../components/survey-list/survey-list';
 import type { Survey, SurveyStatus } from '../../models/survey';
 import type { SurveyCategory } from '../../models/survey-category';
-import { createSampleSurveys } from './sample-surveys';
+import { SurveyService } from '../../services/survey-service';
 
 @Component({
   imports: [Header, Hero, HighlightCard, SurveyFilter, SurveyList],
@@ -17,7 +17,11 @@ import { createSampleSurveys } from './sample-surveys';
   templateUrl: './home.html',
 })
 export class Home {
-  private readonly surveys = createSampleSurveys();
+  private readonly surveyService = inject(SurveyService);
+  protected readonly surveys = resource({
+    loader: ({ abortSignal }) => this.surveyService.getSurveys(abortSignal),
+    defaultValue: [],
+  });
   protected readonly now = toSignal(interval(60_000).pipe(map(() => Date.now())), {
     initialValue: Date.now(),
   });
@@ -31,13 +35,16 @@ export class Home {
     const now = this.now();
     const showActive = this.surveyStatus() === 'active';
     const category = this.selectedCategory();
-    return this.surveys.filter(
-      (survey) =>
-        isActive(survey, now) === showActive && (category === null || survey.category === category),
-    );
+    return this.surveys
+      .value()
+      .filter(
+        (survey) =>
+          isActive(survey, now) === showActive &&
+          (category === null || survey.category === category),
+      );
   });
   protected readonly endingSoonSurveys = computed(() =>
-    getEndingSoonSurveys(this.surveys, this.now()),
+    getEndingSoonSurveys(this.surveys.value(), this.now()),
   );
 }
 
