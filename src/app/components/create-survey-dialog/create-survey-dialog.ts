@@ -1,8 +1,28 @@
-import { AfterViewInit, Component, ElementRef, output, viewChild } from '@angular/core';
+import {
+  afterNextRender,
+  AfterViewInit,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import type { CreateQuestionInput, CreateSurveyInput } from '../../models/create-survey-input';
 import { surveyCategories, type SurveyCategory } from '../../models/survey-category';
+import { SurveyService } from '../../services/survey-service';
+import {
+  endOfDay,
+  hasValidAnswerCount,
+  minimumAnswers,
+  requiredText,
+  validCategory,
+  validEndDate,
+} from '../../validators/survey-validators';
 import { Dropdown } from '../dropdown/dropdown';
-import { createQuestionGroup, minimumAnswers, QuestionForm } from '../question-form/question-form';
+import { createQuestionGroup, QuestionForm } from '../question-form/question-form';
 
 @Component({
   imports: [Dropdown, QuestionForm, ReactiveFormsModule],
@@ -12,22 +32,95 @@ import { createQuestionGroup, minimumAnswers, QuestionForm } from '../question-f
 })
 export class CreateSurveyDialog implements AfterViewInit {
   readonly closed = output<void>();
+  readonly surveyCreated = output<string>();
+  private readonly surveyService = inject(SurveyService);
+  private readonly injector = inject(Injector);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+  private readonly dateInput = viewChild<ElementRef<HTMLInputElement>>('dateInput');
+  private readonly publishButton =
+    viewChild.required<ElementRef<HTMLButtonElement>>('publishButton');
+  protected readonly publishState = signal<'idle' | 'publishing' | 'error'>('idle');
   protected readonly categories = Object.values(surveyCategories);
-  protected readonly questions = new FormArray([createQuestionGroup()]);
+  protected readonly questions = new FormArray([createQuestionGroup()], Validators.required);
   readonly form = new FormGroup({
-    title: new FormControl('', { nonNullable: true, validators: Validators.required }),
+    title: new FormControl('', { nonNullable: true, validators: requiredText }),
     category: new FormControl<SurveyCategory | ''>('', {
       nonNullable: true,
-      validators: Validators.required,
+      validators: [Validators.required, validCategory],
     }),
-    endDate: new FormControl<string | null>(null),
+    endDate: new FormControl<string | null>(null, (control) =>
+      this.dateInput()?.nativeElement.validity.badInput
+        ? { invalidDate: true }
+        : validEndDate(control),
+    ),
     description: new FormControl<string | null>(null),
     questions: this.questions,
   });
 
   ngAfterViewInit(): void {
     this.dialog().nativeElement.showModal();
+  }
+
+  protected keepClickTargetStable(event: MouseEvent): void {
+    if (!(event.target instanceof Element)) return;
+    const target = event.target.closest<HTMLElement>('button, input[type="checkbox"], label');
+    if (!target || !this.dialog().nativeElement.querySelector('.input-field.ng-invalid:focus'))
+      return;
+
+    // A blur error can otherwise move the target between mouse down and mouse up.
+    if (event.type === 'mousedown') {
+      event.preventDefault();
+    } else {
+      target.focus();
+    }
+  }
+
+  protected async publish(): Promise<void> {
+    if (this.publishState() === 'publishing') return;
+    const survey = this.prepareSurvey();
+    if (!survey) return;
+
+    this.publishState.set('publishing');
+    let surveyId: string;
+    try {
+      surveyId = await this.surveyService.createSurvey(survey);
+    } catch {
+      this.publishState.set('error');
+      afterNextRender(() => this.publishButton().nativeElement.focus(), {
+        injector: this.injector,
+      });
+      return;
+    }
+
+    this.surveyCreated.emit(surveyId);
+    this.dialog().nativeElement.close();
+  }
+
+  private prepareSurvey(): CreateSurveyInput | null {
+    this.form.controls.endDate.updateValueAndValidity();
+    if (!this.form.valid) return null;
+
+    const data = this.form.getRawValue();
+    const questions: CreateQuestionInput[] = [];
+    for (const question of data.questions) {
+      const options = question.options.map((text) => text.trim());
+      if (!hasValidAnswerCount(options)) return null;
+      questions.push({
+        questionText: question.questionText.trim(),
+        allowMultiple: question.allowMultiple,
+        options,
+      });
+    }
+
+    const [first, ...rest] = questions;
+    if (!first) return null;
+    return {
+      title: data.title.trim(),
+      category: data.category,
+      description: data.description?.trim() || null,
+      endDate: data.endDate ? endOfDay(data.endDate)!.toISOString() : null,
+      questions: [first, ...rest],
+    };
   }
 
   protected addQuestion(): void {

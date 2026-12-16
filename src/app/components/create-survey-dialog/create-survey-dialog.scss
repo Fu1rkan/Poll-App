@@ -80,6 +80,11 @@ app-dropdown {
   grid-template-columns: minmax(0, 1fr) 32px;
   align-items: center;
   gap: 4px;
+
+  .field-error {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
 }
 
 label {
@@ -112,7 +117,10 @@ textarea.input-field {
 
 footer {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: 8px 16px;
 }
 
 @media (max-width: 999px) {

@@ -1,3 +1,4 @@
+import type { CreateSurveyInput } from './create-survey-input';
 import type { Question } from './question';
 import type { Survey } from './survey';
 
@@ -38,6 +39,11 @@ export type Database = {
       };
     };
     Views: Record<never, never>;
-    Functions: Record<never, never>;
+    Functions: {
+      create_survey: {
+        Args: { p_survey: CreateSurveyInput };
+        Returns: Survey['id'];
+      };
+    };
   };
 };

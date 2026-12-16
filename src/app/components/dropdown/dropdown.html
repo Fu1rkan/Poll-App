@@ -5,8 +5,12 @@
   aria-haspopup="listbox"
   [attr.aria-expanded]="isOpen()"
   [attr.aria-controls]="isOpen() ? menuId : null"
-  [attr.aria-describedby]="selectedValue() ? menuId + '-selection' : null"
+  [attr.aria-invalid]="errorMessage() ? 'true' : null"
+  [attr.aria-describedby]="
+    errorMessage() ? menuId + '-error' : selectedValue() ? menuId + '-selection' : null
+  "
   [disabled]="options().length === 0"
+  (blur)="!isOpen() && touched.emit()"
   (click)="toggle()"
 >
   <span>{{ buttonText() }}</span>
@@ -30,6 +34,8 @@
   </div>
 }
 
-@if (selectedValue(); as value) {
+@if (errorMessage(); as message) {
+  <p class="field-error" role="alert" [id]="menuId + '-error'">{{ message }}</p>
+} @else if (selectedValue(); as value) {
   <span class="selected-value" [id]="menuId + '-selection'">{{ value }}</span>
 }

@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
 import { SurveyService } from '../../services/survey-service';
@@ -41,14 +42,39 @@ describe('Home surveys', () => {
     return { fixture, host, active, past, list, selectCategory, getSurveys };
   }
 
-  it('opens a fresh draft from the hero after closing with Cancel', async ({ onTestFinished }) => {
-    const { fixture, host, getSurveys } = await renderHome();
-    const trigger = host.querySelector<HTMLButtonElement>('app-hero button')!;
+  function mockShowModal() {
     const showModal = HTMLDialogElement.prototype.showModal;
     HTMLDialogElement.prototype.showModal = vi.fn();
-    onTestFinished(() => {
+    return () => {
       HTMLDialogElement.prototype.showModal = showModal;
-    });
+    };
+  }
+
+  it('refreshes surveys once per new ID without reloading the page', async ({ onTestFinished }) => {
+    onTestFinished(mockShowModal());
+    const [survey] = createSampleSurveys();
+    const getSurveys = vi
+      .fn<SurveyService['getSurveys']>()
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([survey]);
+    const { fixture, host } = createHome(getSurveys);
+    await fixture.whenStable();
+    expect(host.querySelector('app-survey-list')).toBeNull();
+    host.querySelector<HTMLButtonElement>('app-hero button')!.click();
+    await fixture.whenStable();
+    const dialog = fixture.debugElement.query(By.css('app-create-survey-dialog'));
+    dialog.triggerEventHandler('surveyCreated', survey.id);
+    await fixture.whenStable();
+
+    expect(getSurveys).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('app-survey-list')?.textContent).toContain(survey.title);
+    expect(host.querySelector('app-highlight-card')?.textContent).toContain(survey.title);
+  });
+
+  it('opens a fresh draft from the hero after closing with Cancel', async ({ onTestFinished }) => {
+    onTestFinished(mockShowModal());
+    const { fixture, host, getSurveys } = await renderHome();
+    const trigger = host.querySelector<HTMLButtonElement>('app-hero button')!;
 
     trigger.click();
     await fixture.whenStable();

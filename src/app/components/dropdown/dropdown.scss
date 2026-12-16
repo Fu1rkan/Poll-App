@@ -30,6 +30,10 @@ button {
   font-size: 18px;
   font-weight: 700;
 
+  &[aria-invalid='true'] {
+    box-shadow: inset 0 0 0 2px var(--color-error-border);
+  }
+
   &:enabled:hover,
   &[aria-expanded='true'] {
     background-color: #d9d9d91f;

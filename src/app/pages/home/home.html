@@ -36,6 +36,9 @@
 </main>
 @if (creatingSurvey()) {
   @defer (on immediate) {
-    <app-create-survey-dialog (closed)="creatingSurvey.set(false)" />
+    <app-create-survey-dialog
+      (surveyCreated)="createdSurveyId.set($event)"
+      (closed)="creatingSurvey.set(false)"
+    />
   }
 }

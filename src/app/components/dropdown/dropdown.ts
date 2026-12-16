@@ -27,7 +27,9 @@ export class Dropdown {
   readonly buttonText = input.required<string>();
   readonly options = input.required<readonly string[]>();
   readonly selectedValue = input<string | null>(null);
+  readonly errorMessage = input<string | null>(null);
   readonly selectionChange = output<string>();
+  readonly touched = output<void>();
 
   protected readonly menuId = `dropdown-list-${nextDropdownId++}`;
   protected readonly isOpen = signal(false);
@@ -44,12 +46,15 @@ export class Dropdown {
     }
 
     this.isOpen.set(true);
-    afterNextRender(() => {
-      const items = this.items();
-      const selected = this.options().indexOf(this.selectedValue() ?? '');
-      const fallback = startAtEnd ? items.length - 1 : 0;
-      items[selected < 0 ? fallback : selected]?.nativeElement.focus();
-    }, { injector: this.injector });
+    afterNextRender(
+      () => {
+        const items = this.items();
+        const selected = this.options().indexOf(this.selectedValue() ?? '');
+        const fallback = startAtEnd ? items.length - 1 : 0;
+        items[selected < 0 ? fallback : selected]?.nativeElement.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   protected select(value: string): void {
@@ -61,7 +66,7 @@ export class Dropdown {
 
   protected closeIfOutside(target: EventTarget | null): void {
     if (this.isOpen() && target instanceof Node && !this.host.nativeElement.contains(target)) {
-      this.isOpen.set(false);
+      this.close(false);
     }
   }
 
@@ -76,7 +81,7 @@ export class Dropdown {
     }
 
     if (key === 'Tab') {
-      this.isOpen.set(false);
+      this.close(false);
       return;
     }
     if (key === 'Escape') {
@@ -100,8 +105,9 @@ export class Dropdown {
     }
   }
 
-  private close(): void {
+  private close(restoreFocus = true): void {
     this.isOpen.set(false);
-    this.trigger().nativeElement.focus();
+    this.touched.emit();
+    if (restoreFocus) this.trigger().nativeElement.focus();
   }
 }

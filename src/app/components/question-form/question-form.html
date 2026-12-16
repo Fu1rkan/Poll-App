@@ -1,4 +1,6 @@
 <fieldset [formGroup]="question()" [attr.aria-labelledby]="'question-label-' + number()">
+  @let questionText = question().controls.questionText;
+  @let questionError = questionText.invalid && (questionText.dirty || questionText.touched);
   <div class="question-heading">
     <label id="question-label-{{ number() }}" for="question-{{ number() }}">
       {{ number() }}. Question
@@ -18,7 +20,13 @@
     class="input-field"
     type="text"
     formControlName="questionText"
+    [attr.aria-invalid]="questionError || null"
+    [attr.aria-describedby]="questionError ? 'question-error-' + number() : null"
+    required
   />
+  @if (questionError) {
+    <p class="field-error" id="question-error-{{ number() }}" role="alert">Enter a question.</p>
+  }
 
   <div class="answers-heading">
     <span>Answers</span>
@@ -30,6 +38,7 @@
   <div class="options">
     @for (option of options().controls; track option) {
       @let letter = letters[$index];
+      @let error = answerError($index);
       <div class="option">
         <label for="answer-{{ number() }}-{{ letter }}">{{ letter }}.</label>
         <input
@@ -38,6 +47,9 @@
           class="input-field"
           type="text"
           [formControl]="option"
+          [attr.aria-invalid]="error ? 'true' : null"
+          [attr.aria-describedby]="error ? 'answer-error-' + number() + '-' + letter : null"
+          required
         />
         <button
           type="button"
@@ -53,9 +65,17 @@
         >
           <img src="assets/icons/delete.svg" alt="" width="18" height="20" />
         </button>
+        @if (error) {
+          <p class="field-error" id="answer-error-{{ number() }}-{{ letter }}" role="alert">
+            {{ error }}
+          </p>
+        }
       </div>
     }
   </div>
+  @if (options().hasError('answerCount') && (options().dirty || options().touched)) {
+    <p class="field-error" role="alert">Provide between 2 and 6 answers.</p>
+  }
   <div class="answer-actions">
     <button
       type="button"

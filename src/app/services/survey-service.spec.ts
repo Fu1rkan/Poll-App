@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
+import type { CreateSurveyInput } from '../models/create-survey-input';
 import { SUPABASE_CONFIG } from './supabase-service';
 import { SurveyService } from './survey-service';
 
@@ -25,7 +26,19 @@ describe('SurveyService', () => {
     ],
   };
 
-  function load(response: Response) {
+  const input: CreateSurveyInput = {
+    title: survey.title,
+    category: survey.category,
+    questions: [
+      {
+        questionText: question.question_text,
+        options: ['Walking tour', 'Team quiz'],
+        allowMultiple: true,
+      },
+    ],
+  };
+
+  function mockRequest(response: Response) {
     const request = vi.fn<typeof fetch>().mockResolvedValue(response);
     vi.stubGlobal('fetch', request);
     TestBed.overrideProvider(SUPABASE_CONFIG, {
@@ -34,11 +47,40 @@ describe('SurveyService', () => {
         supabasePublishableKey: 'sb_publishable_test',
       },
     });
-    const result = TestBed.inject(SurveyService).getSurveys(new AbortController().signal);
+    return { request, service: TestBed.inject(SurveyService) };
+  }
+
+  function load(response: Response) {
+    const { request, service } = mockRequest(response);
+    const result = service.getSurveys(new AbortController().signal);
     return { request, result };
   }
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it('sends the draft to create_survey and returns the new ID', async () => {
+    const id = 'a4d5adbf-5a9c-438c-be49-a060089ae92e';
+    const { request, service } = mockRequest(Response.json(id));
+    await expect(service.createSurvey(input)).resolves.toBe(id);
+    expect(request).toHaveBeenCalledTimes(1);
+    const [url, options] = request.mock.calls[0];
+    expect(new URL(String(url)).pathname).toBe('/rest/v1/rpc/create_survey');
+    expect(options?.method).toBe('POST');
+    expect(options?.body).toBe(JSON.stringify({ p_survey: input }));
+  });
+
+  it('propagates a failed RPC without retrying', async () => {
+    const { request, service } = mockRequest(
+      Response.json({ message: 'Unavailable' }, { status: 503 }),
+    );
+    await expect(service.createSurvey(input)).rejects.toThrow('Unavailable');
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a response without a survey ID', async () => {
+    const { service } = mockRequest(Response.json(null));
+    await expect(service.createSurvey(input)).rejects.toThrow('ID is missing');
+  });
 
   it('reads both tables in one request and maps the questions in position order', async () => {
     const first = { ...question, id: 'day', question_text: 'Which day works?', position: 0 };

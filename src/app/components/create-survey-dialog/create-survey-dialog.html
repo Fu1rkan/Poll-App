@@ -1,4 +1,11 @@
-<dialog #dialog aria-labelledby="create-survey-title" closedby="any" (close)="closed.emit()">
+@let publishing = publishState() === 'publishing';
+<dialog
+  #dialog
+  aria-labelledby="create-survey-title"
+  [attr.closedby]="publishing ? 'none' : 'any'"
+  (cancel)="publishing && $event.preventDefault()"
+  (close)="closed.emit()"
+>
   <header>
     <div>
       <span class="draft">Draft</span>
@@ -9,6 +16,7 @@
       class="secondary-button"
       aria-label="Cancel"
       autofocus
+      [disabled]="publishing"
       (click)="dialog.close()"
     >
       <span class="cancel-label">Cancel</span>
@@ -16,46 +24,88 @@
     </button>
   </header>
 
-  <form class="form-area" [formGroup]="form">
+  <form
+    id="create-survey"
+    class="form-area"
+    [formGroup]="form"
+    [inert]="publishing"
+    [attr.aria-busy]="publishing"
+    (mousedown)="keepClickTargetStable($event)"
+    (click)="keepClickTargetStable($event)"
+    (ngSubmit)="publish()"
+  >
+    @let title = form.controls.title;
+    @let category = form.controls.category;
+    @let endDate = form.controls.endDate;
     <div class="survey-fields">
       <div class="survey-details">
         <div class="field name-field">
+          @let titleError = title.invalid && (title.dirty || title.touched);
           <label for="survey-name">Survey name <span aria-hidden="true">*</span></label>
           <input
             id="survey-name"
             class="input-field"
             type="text"
             formControlName="title"
+            [attr.aria-invalid]="titleError || null"
+            [attr.aria-describedby]="titleError ? 'survey-name-error' : null"
             required
           />
           <button
             type="button"
             class="clear-field"
             aria-label="Clear survey name"
-            (click)="form.controls.title.reset()"
+            (click)="title.reset(); title.markAsTouched()"
           >
             <img src="assets/icons/delete.svg" alt="" width="18" height="20" />
           </button>
+          @if (titleError) {
+            <p class="field-error" id="survey-name-error" role="alert">Enter a survey name.</p>
+          }
         </div>
 
         <app-dropdown
           buttonText="Choose category *"
           [options]="categories"
-          [selectedValue]="form.controls.category.value"
+          [selectedValue]="category.value"
+          [errorMessage]="
+            category.invalid && (category.dirty || category.touched) ? 'Choose a category.' : null
+          "
+          (touched)="category.markAsTouched()"
           (selectionChange)="selectCategory($event)"
         />
 
         <div class="field">
+          @let dateError = endDate.invalid && (endDate.dirty || endDate.touched);
           <label for="end-date">Set end date <span>(optional)</span></label>
-          <input id="end-date" class="input-field" type="date" formControlName="endDate" />
+          <input
+            #dateInput
+            id="end-date"
+            class="input-field"
+            type="date"
+            formControlName="endDate"
+            [attr.aria-invalid]="dateError || null"
+            [attr.aria-describedby]="dateError ? 'end-date-error' : null"
+            (keyup)="endDate.updateValueAndValidity()"
+            (blur)="endDate.updateValueAndValidity()"
+          />
           <button
             type="button"
             class="clear-field"
             aria-label="Clear end date"
-            (click)="form.controls.endDate.reset()"
+            (click)="endDate.reset()"
           >
             <img src="assets/icons/delete.svg" alt="" width="18" height="20" />
           </button>
+          @if (dateError) {
+            <p class="field-error" id="end-date-error" role="alert">
+              {{
+                endDate.hasError('pastDate')
+                  ? 'Choose today or a later date.'
+                  : 'Enter a valid date.'
+              }}
+            </p>
+          }
         </div>
       </div>
 
@@ -85,6 +135,9 @@
           (deleteRequested)="removeQuestion($index)"
         />
       }
+      @if (questions.hasError('required') && (questions.dirty || questions.touched)) {
+        <p class="field-error" role="alert">Add at least one question.</p>
+      }
       <button type="button" class="secondary-button" (click)="addQuestion()">
         Add next question
         <img src="assets/icons/add-circle.svg" alt="" width="16" height="16" />
@@ -93,6 +146,21 @@
   </form>
 
   <footer>
-    <button type="button" class="primary-button" disabled>Publish</button>
+    @if (publishState() === 'error') {
+      <p class="field-error" id="publish-error" role="alert">
+        We couldn't publish your survey. Please try again.
+      </p>
+    }
+    <button
+      #publishButton
+      type="submit"
+      form="create-survey"
+      class="primary-button"
+      aria-live="polite"
+      [attr.aria-describedby]="publishState() === 'error' ? 'publish-error' : null"
+      [disabled]="publishing || !form.valid"
+    >
+      {{ publishing ? 'Publishing...' : 'Publish' }}
+    </button>
   </footer>
 </dialog>

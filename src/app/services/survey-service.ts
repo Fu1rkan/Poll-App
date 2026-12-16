@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import type { CreateSurveyInput } from '../models/create-survey-input';
 import type { Question } from '../models/question';
 import type { Survey } from '../models/survey';
 import { SupabaseService } from './supabase-service';
@@ -6,6 +7,18 @@ import { SupabaseService } from './supabase-service';
 @Injectable({ providedIn: 'root' })
 export class SurveyService {
   private readonly client = inject(SupabaseService).client;
+
+  async createSurvey(survey: CreateSurveyInput): Promise<Survey['id']> {
+    const { data } = await this.client
+      .rpc('create_survey', { p_survey: survey })
+      .retry(false)
+      .throwOnError();
+
+    if (typeof data !== 'string' || !data.trim()) {
+      throw new Error('The survey ID is missing.');
+    }
+    return data;
+  }
 
   async getSurveys(abortSignal: AbortSignal): Promise<Survey[]> {
     const { data } = await this.client

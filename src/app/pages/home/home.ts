@@ -20,7 +20,9 @@ import { SurveyService } from '../../services/survey-service';
 export class Home {
   private readonly surveyService = inject(SurveyService);
   protected readonly creatingSurvey = signal(false);
+  protected readonly createdSurveyId = signal<Survey['id'] | null>(null);
   protected readonly surveys = resource({
+    params: this.createdSurveyId,
     loader: ({ abortSignal }) => this.surveyService.getSurveys(abortSignal),
     defaultValue: [],
   });

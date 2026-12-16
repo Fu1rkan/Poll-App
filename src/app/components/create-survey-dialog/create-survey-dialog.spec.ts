@@ -1,17 +1,26 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormControl } from '@angular/forms';
 import { vi } from 'vitest';
 import type { CreateSurveyInput } from '../../models/create-survey-input';
 import { surveyCategories } from '../../models/survey-category';
+import { SurveyService } from '../../services/survey-service';
 import { CreateSurveyDialog } from './create-survey-dialog';
 
 describe('CreateSurveyDialog', () => {
   let fixture: ComponentFixture<CreateSurveyDialog>;
   let host: HTMLElement;
+  const createSurvey = vi.fn<SurveyService['createSurvey']>();
 
   beforeEach(() => {
+    createSurvey.mockReset().mockResolvedValue('new-survey');
+    TestBed.overrideProvider(SurveyService, { useValue: { createSurvey } });
     fixture = TestBed.createComponent(CreateSurveyDialog);
     host = fixture.nativeElement;
-    host.querySelector('dialog')!.showModal = vi.fn();
+    const dialog = host.querySelector('dialog')!;
+    dialog.showModal = vi.fn(() => {
+      dialog.open = true;
+    });
+    dialog.close = vi.fn();
     fixture.detectChanges();
   });
 
@@ -25,6 +34,20 @@ describe('CreateSurveyDialog', () => {
   function click(selector: string) {
     host.querySelector<HTMLButtonElement>(selector)!.click();
     fixture.detectChanges();
+  }
+
+  function fillValidSurvey() {
+    fill('#survey-name', ' Team lunch ');
+    click('app-dropdown button');
+    click('app-dropdown [role="option"]');
+    fill('#question-1', ' Which day? ');
+    fill('#answer-1-A', ' Friday ');
+    fill('#answer-1-B', 'Saturday ');
+  }
+
+  function expectPublishEnabled(enabled: boolean) {
+    expect(fixture.componentInstance.form.valid).toBe(enabled);
+    expect(host.querySelector<HTMLButtonElement>('.primary-button')!.disabled).toBe(!enabled);
   }
 
   it('requires a title and one of the six survey categories', () => {
@@ -51,8 +74,234 @@ describe('CreateSurveyDialog', () => {
       description: null,
     } satisfies Omit<CreateSurveyInput, 'questions'>);
     expect(questions).toEqual([{ questionText: '', options: ['', ''], allowMultiple: false }]);
-    expect(form.valid).toBe(true);
-    expect(host.querySelector<HTMLButtonElement>('.primary-button')?.disabled).toBe(true);
+    expect(form.controls.title.valid).toBe(true);
+    expect(form.controls.category.valid).toBe(true);
+    expectPublishEnabled(false);
+    fill('#question-1', 'What should we learn?');
+    fill('#answer-1-A', 'Angular');
+    fill('#answer-1-B', 'TypeScript');
+    expectPublishEnabled(true);
+  });
+
+  it('enables publishing only for categories in the survey list', () => {
+    fillValidSurvey();
+    const category: FormControl<string> = fixture.componentInstance.form.controls.category;
+    for (const name of ['', '  ', 'All Surveys', 'Team activities', 'Other']) {
+      category.setValue(name);
+      fixture.detectChanges();
+      expectPublishEnabled(false);
+    }
+    for (const name of Object.values(surveyCategories)) {
+      category.setValue(name);
+      fixture.detectChanges();
+      expectPublishEnabled(true);
+    }
+  });
+
+  it('only shows errors after interaction and clears them as the user types', () => {
+    expect(host.querySelector('.field-error')).toBeNull();
+    host.querySelector('#survey-name')!.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    expect(host.querySelector('#survey-name-error')?.textContent).toContain('Enter a survey name.');
+    expect(host.querySelectorAll('.field-error')).toHaveLength(1);
+    fill('#survey-name', 'Test');
+    expect(host.querySelector('.field-error')).toBeNull();
+    click('app-dropdown button');
+    click('app-dropdown button');
+    expect(host.querySelector('app-dropdown .field-error')?.textContent).toBe('Choose a category.');
+    click('app-dropdown button');
+    click('app-dropdown [role="option"]');
+    expect(host.querySelector('.field-error')).toBeNull();
+  });
+
+  it('rejects whitespace in every required text field, including newly added answers', () => {
+    fillValidSurvey();
+    click('.tertiary-button');
+    expectPublishEnabled(false);
+    expect(host.querySelector('#answer-error-1-C')).toBeNull();
+    fill('#answer-1-C', 'Sunday');
+    for (const selector of [
+      '#survey-name',
+      '#question-1',
+      '#answer-1-A',
+      '#answer-1-B',
+      '#answer-1-C',
+    ]) {
+      fill(selector, '   ');
+      expectPublishEnabled(false);
+      expect(host.querySelector(selector)?.getAttribute('aria-invalid')).toBe('true');
+      fill(selector, 'Valid ' + selector);
+      expectPublishEnabled(true);
+      expect(host.querySelector('.field-error')).toBeNull();
+    }
+    click('[aria-label="Clear answer A for question 1"]');
+    expectPublishEnabled(false);
+    expect(host.querySelector('#answer-error-1-A')?.textContent).toContain('Enter an answer.');
+  });
+
+  it('checks trimmed answers case-insensitively and only within the same question', () => {
+    fillValidSurvey();
+    fill('#answer-1-B', '  fRiDaY');
+    expectPublishEnabled(false);
+    expect(host.querySelectorAll('.option .field-error')).toHaveLength(2);
+    fill('#answer-1-A', 'Monday');
+    expectPublishEnabled(true);
+    expect(host.querySelector('.field-error')).toBeNull();
+
+    click('.tertiary-button');
+    fill('#answer-1-C', 'monday');
+    expectPublishEnabled(false);
+    click('[aria-label="Remove answer C for question 1"]');
+    expectPublishEnabled(true);
+    expect(host.querySelector('.field-error')).toBeNull();
+
+    click('.questions .secondary-button');
+    expectPublishEnabled(false);
+    fill('#question-2', 'Which day is your second choice?');
+    fill('#answer-2-A', 'Monday');
+    fill('#answer-2-B', 'Friday');
+    expectPublishEnabled(true);
+    fill('#answer-2-B', 'MONDAY');
+    expectPublishEnabled(false);
+    click('[aria-label="Remove question 2"]');
+    expectPublishEnabled(true);
+  });
+
+  it('enforces the question and answer counts even for programmatic changes', () => {
+    fillValidSurvey();
+    const questions = fixture.componentInstance.form.controls.questions;
+    const options = questions.at(0).controls.options;
+    options.removeAt(1);
+    expect(options.hasError('answerCount')).toBe(true);
+    for (let i = 2; i <= 7; i++) {
+      options.push(new FormControl('Answer ' + i, { nonNullable: true }));
+      expect(options.valid).toBe(i <= 6);
+    }
+    options.clear();
+    expect(options.hasError('answerCount')).toBe(true);
+    questions.clear();
+    expect(questions.hasError('required')).toBe(true);
+    expect(fixture.componentInstance.form.valid).toBe(false);
+  });
+
+  it('accepts today and real future dates, but rejects past and impossible dates', ({
+    onTestFinished,
+  }) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    vi.setSystemTime(new Date(2028, 1, 28, 23, 55));
+    fillValidSurvey();
+    const date = fixture.componentInstance.form.controls.endDate;
+    for (const value of ['not-a-date', '2028-13-01', '2029-02-29', '2028-02-30', '2028-02-00']) {
+      date.setValue(value);
+      expect(date.hasError('invalidDate')).toBe(true);
+    }
+    fill('#end-date', '2028-02-27');
+    expectPublishEnabled(false);
+    expect(host.querySelector('#end-date-error')?.textContent).toContain(
+      'Choose today or a later date.',
+    );
+    fill('#end-date', '2028-02-28');
+    expectPublishEnabled(true);
+    fill('#end-date', '2028-02-29');
+    expectPublishEnabled(true);
+    click('[aria-label="Clear end date"]');
+    expectPublishEnabled(true);
+    expect(host.querySelector('#end-date-error')).toBeNull();
+  });
+
+  it('publishes only valid surveys and returns the ID before closing', async () => {
+    const created = vi.fn();
+    fixture.componentInstance.surveyCreated.subscribe(created);
+    host.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(createSurvey).not.toHaveBeenCalled();
+    fillValidSurvey();
+    fill('#survey-description', '   ');
+    click('.primary-button');
+    expect(createSurvey).toHaveBeenCalledWith({
+      title: 'Team lunch',
+      description: null,
+      category: surveyCategories.team,
+      endDate: null,
+      questions: [
+        { questionText: 'Which day?', options: ['Friday', 'Saturday'], allowMultiple: false },
+      ],
+    } satisfies CreateSurveyInput);
+    await fixture.whenStable();
+    expect(created).toHaveBeenCalledWith('new-survey');
+    expect(host.querySelector('dialog')!.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks duplicate submissions, edits and dismissal while publishing', async () => {
+    fillValidSurvey();
+    const dialog = host.querySelector('dialog')!;
+    const form = host.querySelector('form')!;
+    const publish = host.querySelector<HTMLButtonElement>('.primary-button')!;
+    click('.primary-button');
+    expect(publish.textContent.trim()).toBe('Publishing...');
+    expect(publish.disabled).toBe(true);
+    expect(form.inert).toBe(true);
+    expect(dialog.getAttribute('closedby')).toBe('none');
+    expect(dialog.querySelector<HTMLButtonElement>('[aria-label="Cancel"]')!.disabled).toBe(true);
+    const cancel = new Event('cancel', { cancelable: true });
+    dialog.dispatchEvent(cancel);
+    expect(cancel.defaultPrevented).toBe(true);
+    click('[aria-label="Cancel"]');
+    publish.click();
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    expect(createSurvey).toHaveBeenCalledTimes(1);
+    expect(dialog.close).not.toHaveBeenCalled();
+    await fixture.whenStable();
+    expect(dialog.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the complete draft after a failure and allows a manual retry', async () => {
+    createSurvey.mockRejectedValueOnce(new Error('Internal database error'));
+    const created = vi.fn();
+    fixture.componentInstance.surveyCreated.subscribe(created);
+    fillValidSurvey();
+    fill('#survey-description', ' Pick a day. ');
+    fill('#end-date', '2099-06-05');
+    click('.multiple input');
+    click('.tertiary-button');
+    fill('#answer-1-C', ' Sunday ');
+    click('.questions .secondary-button');
+    fill('#question-2', 'Where?');
+    fill('#answer-2-A', 'Office');
+    fill('#answer-2-B', 'Park');
+    const draft = fixture.componentInstance.form.getRawValue();
+    expectPublishEnabled(true);
+    click('.primary-button');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(host.querySelector('footer [role="alert"]')?.textContent).toContain(
+      "We couldn't publish",
+    );
+    expect(host.querySelector('dialog')!.close).not.toHaveBeenCalled();
+    expect(host.querySelector('dialog')!.getAttribute('closedby')).toBe('any');
+    expect(host.querySelector('form')!.inert).toBe(false);
+    expect(document.activeElement).toBe(host.querySelector('.primary-button'));
+    expect(fixture.componentInstance.form.getRawValue()).toEqual(draft);
+    expect(createSurvey).toHaveBeenCalledTimes(1);
+    expect(created).not.toHaveBeenCalled();
+    expectPublishEnabled(true);
+
+    fill('#survey-name', ' Updated title ');
+    click('.primary-button');
+    expect(host.querySelector('footer [role="alert"]')).toBeNull();
+    await fixture.whenStable();
+    expect(createSurvey).toHaveBeenCalledTimes(2);
+    const [retry] = createSurvey.mock.calls[1];
+    expect(retry.title).toBe('Updated title');
+    expect(retry.description).toBe('Pick a day.');
+    expect(retry.endDate).toBe(new Date(2099, 5, 5, 23, 59, 59, 999).toISOString());
+    expect(retry.questions[0].allowMultiple).toBe(true);
+    expect(retry.questions[0].options).toEqual(['Friday', 'Saturday', 'Sunday']);
+    expect(retry.questions[1].questionText).toBe('Where?');
+    expect(created).toHaveBeenCalledWith('new-survey');
+    expect(host.querySelector('dialog')!.close).toHaveBeenCalledTimes(1);
   });
 
   it('clears the first question, its answers and checkbox without touching the rest', () => {

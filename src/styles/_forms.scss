@@ -24,6 +24,19 @@ textarea.input-field {
   resize: vertical;
 }
 
+.field-error {
+  margin: 4px 0 0;
+  color: var(--color-error);
+  font-size: 14px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.input-field[aria-invalid='true'] {
+  border: 2px solid var(--color-error-border);
+  padding: 5px 11px;
+}
+
 .input-field:focus-visible,
 input:is([type='checkbox'], [type='radio']):focus-visible {
   outline-color: var(--color-primary-purple);
