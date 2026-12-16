@@ -4,7 +4,7 @@ import { App } from './app';
 import { appConfig } from './app.config';
 
 describe('App', () => {
-  it('should render the home page at the root URL', async () => {
+  it('renders the orange logo with a link to the home page at the root URL', async () => {
     TestBed.configureTestingModule(appConfig);
     const fixture = TestBed.createComponent(App);
 
@@ -12,6 +12,8 @@ describe('App', () => {
     await fixture.whenStable();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('app-home h1')?.textContent).toBe('Poll App');
+    const link = element.querySelector('app-home header a');
+    expect(link?.getAttribute('href')).toBe('/');
+    expect(link?.querySelector('img')?.getAttribute('src')).toBe('assets/logos/logo-orange.svg');
   });
 });
