@@ -1,11 +1,15 @@
-<ul aria-label="Active surveys">
-  @for (survey of surveys(); track survey.id) {
-    <li>
-      <app-survey-card
-        [survey]="survey"
-        [now]="now()"
-        (surveySelected)="surveySelected.emit($event)"
-      />
-    </li>
-  }
-</ul>
+@if (surveys().length) {
+  <ul [attr.aria-label]="status() === 'active' ? 'Active surveys' : 'Past surveys'">
+    @for (survey of surveys(); track survey.id) {
+      <li>
+        <app-survey-card
+          [survey]="survey"
+          [now]="now()"
+          (surveySelected)="surveySelected.emit($event)"
+        />
+      </li>
+    }
+  </ul>
+} @else {
+  <p role="status">{{ emptyMessage() }}</p>
+}

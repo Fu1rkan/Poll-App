@@ -7,6 +7,8 @@
     <time class="deadline" [attr.datetime]="survey().endDate">
       Ends in {{ days }} {{ days === 1 ? 'Day' : 'Days' }}
     </time>
+  } @else if (survey().endDate) {
+    <time class="deadline" [attr.datetime]="survey().endDate">Ended</time>
   } @else {
     <span class="deadline">No end date</span>
   }

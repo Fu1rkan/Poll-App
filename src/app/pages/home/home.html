@@ -14,6 +14,12 @@
         }
       </ul>
     }
-    <app-survey-list [surveys]="activeSurveys()" [now]="now()" />
+    <app-survey-filter [(status)]="surveyStatus" [(category)]="categoryFilters[surveyStatus()]" />
+    <app-survey-list
+      [surveys]="filteredSurveys()"
+      [status]="surveyStatus()"
+      [category]="selectedCategory()"
+      [now]="now()"
+    />
   </section>
 </main>

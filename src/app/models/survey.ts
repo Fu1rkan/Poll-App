@@ -1,5 +1,7 @@
 import type { Question } from './question';
 
+export type SurveyStatus = 'active' | 'past';
+
 export interface Survey {
   id: string;
   title: string;

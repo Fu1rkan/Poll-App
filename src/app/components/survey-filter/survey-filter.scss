@@ -1,0 +1,21 @@
+:host {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  max-width: var(--survey-content-max-width);
+}
+
+.status-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 24px;
+  min-height: 32px;
+}
+
+@media (max-width: 768px) {
+  :host {
+    flex-direction: column;
+  }
+}

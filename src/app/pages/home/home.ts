@@ -1,15 +1,17 @@
-import { Component, computed } from '@angular/core';
+import { Component, computed, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { interval, map } from 'rxjs';
 import { Header } from '../../components/header/header';
 import { Hero } from '../../components/hero/hero';
 import { HighlightCard } from '../../components/highlight-card/highlight-card';
+import { SurveyFilter } from '../../components/survey-filter/survey-filter';
 import { SurveyList } from '../../components/survey-list/survey-list';
-import type { Survey } from '../../models/survey';
+import type { Survey, SurveyStatus } from '../../models/survey';
+import type { SurveyCategory } from '../../models/survey-category';
 import { createSampleSurveys } from './sample-surveys';
 
 @Component({
-  imports: [Header, Hero, HighlightCard, SurveyList],
+  imports: [Header, Hero, HighlightCard, SurveyFilter, SurveyList],
   selector: 'app-home',
   styleUrl: './home.scss',
   templateUrl: './home.html',
@@ -19,9 +21,21 @@ export class Home {
   protected readonly now = toSignal(interval(60_000).pipe(map(() => Date.now())), {
     initialValue: Date.now(),
   });
-  protected readonly activeSurveys = computed(() =>
-    this.surveys.filter((survey) => isActive(survey, this.now())),
-  );
+  protected readonly surveyStatus = signal<SurveyStatus>('active');
+  protected readonly categoryFilters = {
+    active: signal<SurveyCategory | null>(null),
+    past: signal<SurveyCategory | null>(null),
+  };
+  protected readonly selectedCategory = computed(() => this.categoryFilters[this.surveyStatus()]());
+  protected readonly filteredSurveys = computed(() => {
+    const now = this.now();
+    const showActive = this.surveyStatus() === 'active';
+    const category = this.selectedCategory();
+    return this.surveys.filter(
+      (survey) =>
+        isActive(survey, now) === showActive && (category === null || survey.category === category),
+    );
+  });
   protected readonly endingSoonSurveys = computed(() =>
     getEndingSoonSurveys(this.surveys, this.now()),
   );

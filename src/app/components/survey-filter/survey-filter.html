@@ -1,0 +1,25 @@
+<div class="status-filters" role="group" aria-label="Survey status">
+  <button
+    type="button"
+    class="filter-button"
+    [attr.aria-pressed]="status() === 'active'"
+    (click)="status.set('active')"
+  >
+    Active survey
+  </button>
+  <button
+    type="button"
+    class="filter-button"
+    [attr.aria-pressed]="status() === 'past'"
+    (click)="status.set('past')"
+  >
+    Past survey
+  </button>
+</div>
+
+<app-dropdown
+  buttonText="Sort by categories"
+  [options]="categoryOptions"
+  [selectedValue]="category()"
+  (selectionChange)="selectCategory($event)"
+/>

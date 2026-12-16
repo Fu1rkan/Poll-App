@@ -3,6 +3,18 @@ import { createSampleSurveys } from '../../pages/home/sample-surveys';
 import { SurveyList } from './survey-list';
 
 describe('SurveyList', () => {
+  it('explains which list is empty', () => {
+    const fixture = TestBed.createComponent(SurveyList);
+    const host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('surveys', []);
+    fixture.detectChanges();
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('No active surveys available.');
+
+    fixture.componentRef.setInput('status', 'past');
+    fixture.detectChanges();
+    expect(host.querySelector('[role="status"]')?.textContent).toBe('No past surveys available.');
+  });
+
   it('shows the remaining time or an open deadline and forwards the selected ID', () => {
     const fixture = TestBed.createComponent(SurveyList);
     const host = fixture.nativeElement as HTMLElement;

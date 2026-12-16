@@ -1,4 +1,5 @@
 import type { Survey } from '../../models/survey';
+import { surveyCategories } from '../../models/survey-category';
 
 export function createSampleSurveys(): Survey[] {
   const now = Date.now();
@@ -7,73 +8,73 @@ export function createSampleSurveys(): Survey[] {
     {
       id: 'gaming',
       title: 'Gaming habits and favorite games!',
-      category: 'Gaming & Entertainment',
+      category: surveyCategories.gaming,
       days: 3,
     },
     {
       id: 'team-event',
       title: 'Let’s Plan the Next Team Event Together',
-      category: 'Team activities',
+      category: surveyCategories.team,
       days: 1,
     },
     {
       id: 'wellness',
       title: 'Fit & wellness survey!',
-      category: 'Health & Wellness',
+      category: surveyCategories.health,
       days: 2,
     },
     {
       id: 'learning',
       title: 'How do you like to learn?',
-      category: 'Education & Learning',
+      category: surveyCategories.education,
       days: null,
     },
     {
       id: 'movie-night',
       title: 'Pick a film for our Friday movie night',
-      category: 'Gaming & Entertainment',
+      category: surveyCategories.gaming,
       days: -2,
     },
     {
       id: 'workshop',
       title: 'Choose our next workshop',
-      category: 'Technology & Innovation',
+      category: surveyCategories.technology,
       days: 4,
     },
     {
       id: 'weekend',
       title: 'Your ideal weekend getaway',
-      category: 'Lifestyle & Preferences',
+      category: surveyCategories.lifestyle,
       days: 7,
     },
     {
       id: 'workspace',
       title: 'What would make our shared workspace more comfortable and accessible for everyone?',
-      category: 'Team activities',
+      category: surveyCategories.team,
       days: 10,
     },
     {
       id: 'exercise',
       title: 'How do you stay active?',
-      category: 'Health & Wellness',
+      category: surveyCategories.health,
       days: 5,
     },
     {
       id: 'lunch',
       title: 'Where should we go for lunch?',
-      category: 'Team activities',
+      category: surveyCategories.team,
       days: -1,
     },
     {
       id: 'books',
       title: 'What should our book club read next?',
-      category: 'Education & Learning',
+      category: surveyCategories.education,
       days: 12,
     },
     {
       id: 'digital-tools',
       title: 'Which tools help you focus?',
-      category: 'Technology & Innovation',
+      category: surveyCategories.technology,
       days: null,
     },
   ];
