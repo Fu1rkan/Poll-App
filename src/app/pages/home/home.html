@@ -1,4 +1,19 @@
 <app-header />
 <main>
   <app-hero />
+
+  <section class="surveys" aria-labelledby="surveys-heading">
+    <h2 id="surveys-heading">Your surveys</h2>
+    @if (endingSoonSurveys().length) {
+      <h3>Ending soon surveys</h3>
+      <ul class="highlights">
+        @for (survey of endingSoonSurveys(); track survey.id) {
+          <li>
+            <app-highlight-card [survey]="survey" [now]="now()" />
+          </li>
+        }
+      </ul>
+    }
+    <app-survey-list [surveys]="activeSurveys()" [now]="now()" />
+  </section>
 </main>

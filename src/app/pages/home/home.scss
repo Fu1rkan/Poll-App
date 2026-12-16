@@ -2,3 +2,55 @@
   background-color: var(--color-primary-purple);
   color: var(--color-white);
 }
+
+.surveys {
+  width: min(100%, 100vw - 32px);
+  max-width: var(--survey-content-max-width);
+  margin: 90px auto 0;
+}
+
+app-survey-list {
+  margin: 40px 0 64px;
+}
+
+h2 {
+  margin: 0 0 56px;
+  color: var(--color-primary-orange);
+  font-size: clamp(44px, 9vw, 72px);
+  text-align: center;
+}
+
+h3 {
+  margin: 0 0 32px;
+  font-family: 'Mulish', sans-serif;
+  font-size: clamp(24px, 5vw, 32px);
+  font-weight: 500;
+}
+
+.highlights {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    flex: 0 1 321px;
+    min-width: 0;
+  }
+}
+
+@media (max-width: 900px) {
+  .highlights {
+    justify-content: flex-start;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+
+    li {
+      flex-shrink: 0;
+      max-width: 100%;
+      scroll-snap-align: start;
+    }
+  }
+}

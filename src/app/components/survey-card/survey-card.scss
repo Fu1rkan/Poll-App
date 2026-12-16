@@ -1,0 +1,53 @@
+:host {
+  display: grid;
+}
+
+button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  width: 100%;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 5px 50px 5px 5px;
+  background-color: var(--color-survey-list-card-background);
+  color: var(--color-white);
+  font-family: 'Mulish', sans-serif;
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+  overflow-wrap: anywhere;
+
+  &:focus-visible {
+    outline-offset: -4px;
+  }
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.category {
+  color: var(--color-secondary-orange);
+  font-size: 16px;
+}
+
+.title {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.deadline {
+  align-self: flex-end;
+  margin-top: auto;
+  padding: 3px 6px;
+  border-top-right-radius: 14px;
+  background-color: var(--color-secondary-orange);
+  color: var(--color-dark-text);
+  font-size: 14px;
+  line-height: 18px;
+}

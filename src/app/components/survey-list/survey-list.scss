@@ -1,0 +1,46 @@
+:host {
+  display: block;
+  max-width: var(--survey-content-max-width);
+}
+
+ul {
+  --gap: 16px;
+  --single-line-card-height: 130px;
+
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--gap);
+  max-height: calc(3 * var(--single-line-card-height) + 2 * var(--gap));
+  margin: 0;
+  padding: 0 12px 0 0;
+  overflow-y: auto;
+  list-style: none;
+
+  &::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+    background-color: var(--color-primary-orange);
+  }
+
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-primary-orange) transparent;
+  }
+}
+
+li {
+  display: grid;
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  ul {
+    grid-template-columns: minmax(0, 1fr);
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+  }
+}

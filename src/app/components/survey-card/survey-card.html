@@ -1,0 +1,13 @@
+<button type="button" (click)="surveySelected.emit(survey().id)">
+  <span class="details">
+    <span class="category">{{ survey().category }}</span>
+    <span class="title">{{ survey().title }}</span>
+  </span>
+  @if (daysRemaining(); as days) {
+    <time class="deadline" [attr.datetime]="survey().endDate">
+      Ends in {{ days }} {{ days === 1 ? 'Day' : 'Days' }}
+    </time>
+  } @else {
+    <span class="deadline">No end date</span>
+  }
+</button>
