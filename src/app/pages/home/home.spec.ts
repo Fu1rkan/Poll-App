@@ -60,6 +60,12 @@ describe('Home surveys', () => {
     const title = dialog.querySelector('input')!;
     title.value = 'Weekend plans';
     title.dispatchEvent(new Event('input'));
+    dialog.querySelector<HTMLButtonElement>('.questions .secondary-button')!.click();
+    await fixture.whenStable();
+    expect(dialog.querySelectorAll('app-question-form')).toHaveLength(2);
+    const firstQuestion = dialog.querySelector<HTMLInputElement>('#question-1')!;
+    firstQuestion.value = 'Where should we go?';
+    firstQuestion.dispatchEvent(new Event('input'));
     dialog.close = vi.fn(() => {
       dialog.dispatchEvent(new Event('close'));
     });
@@ -71,6 +77,8 @@ describe('Home surveys', () => {
     trigger.click();
     await fixture.whenStable();
     expect(host.querySelector<HTMLInputElement>('dialog input')?.value).toBe('');
+    expect(host.querySelectorAll('app-question-form')).toHaveLength(1);
+    expect(host.querySelector<HTMLInputElement>('#question-1')?.value).toBe('');
     expect(getSurveys).toHaveBeenCalledTimes(1);
   });
 

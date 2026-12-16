@@ -46,16 +46,16 @@ h2 {
   line-height: 1;
 }
 
-.form-area,
-.survey-details {
+.survey-fields,
+.survey-details,
+.questions {
   display: grid;
-  align-content: start;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 8px;
 }
 
 .form-area {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   min-height: clamp(240px, 48dvh, 544px);
   margin-block: clamp(24px, 4vw, 40px);
   padding: clamp(16px, 3vw, 32px);
@@ -97,23 +97,17 @@ textarea.input-field {
   min-height: 108px;
 }
 
-.clear-field {
-  display: grid;
-  place-items: center;
-  height: 32px;
-  padding: 0;
-  border: none;
-  border-radius: 6px;
-  background-color: transparent;
-  color: var(--color-white);
-
-  &:hover {
-    background-color: var(--color-tertiary-button-hover);
-  }
-}
-
 .description-field .clear-field {
   align-self: start;
+}
+
+.questions {
+  margin-top: 48px;
+  gap: 40px;
+
+  button {
+    justify-self: start;
+  }
 }
 
 footer {
@@ -122,9 +116,14 @@ footer {
 }
 
 @media (max-width: 999px) {
-  .form-area,
-  .survey-details {
+  .survey-fields,
+  .survey-details,
+  .questions {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .questions button {
+    justify-self: center;
   }
 
   app-dropdown {

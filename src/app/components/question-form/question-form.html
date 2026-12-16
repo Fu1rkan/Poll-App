@@ -1,0 +1,73 @@
+<fieldset [formGroup]="question()" [attr.aria-labelledby]="'question-label-' + number()">
+  <div class="question-heading">
+    <label id="question-label-{{ number() }}" for="question-{{ number() }}">
+      {{ number() }}. Question
+    </label>
+    <button
+      type="button"
+      class="clear-field"
+      [attr.aria-label]="number() === 1 ? 'Clear question 1' : 'Remove question ' + number()"
+      (click)="deleteRequested.emit()"
+    >
+      <img src="assets/icons/delete.svg" alt="" width="18" height="20" />
+    </button>
+  </div>
+  <input
+    #questionInput
+    id="question-{{ number() }}"
+    class="input-field"
+    type="text"
+    formControlName="questionText"
+  />
+
+  <div class="answers-heading">
+    <span>Answers</span>
+    <label class="multiple">
+      <input type="checkbox" formControlName="allowMultiple" />
+      Allow multiple answers.
+    </label>
+  </div>
+  <div class="options">
+    @for (option of options().controls; track option) {
+      @let letter = letters[$index];
+      <div class="option">
+        <label for="answer-{{ number() }}-{{ letter }}">{{ letter }}.</label>
+        <input
+          #answerInput
+          id="answer-{{ number() }}-{{ letter }}"
+          class="input-field"
+          type="text"
+          [formControl]="option"
+        />
+        <button
+          type="button"
+          class="clear-field"
+          [attr.aria-label]="
+            ($index < fixedAnswerCount ? 'Clear' : 'Remove') +
+            ' answer ' +
+            letter +
+            ' for question ' +
+            number()
+          "
+          (click)="removeAnswer($index)"
+        >
+          <img src="assets/icons/delete.svg" alt="" width="18" height="20" />
+        </button>
+      </div>
+    }
+  </div>
+  <div class="answer-actions">
+    <button
+      type="button"
+      class="tertiary-button"
+      aria-describedby="answer-limit-{{ number() }}"
+      [disabled]="options().length >= letters.length"
+      (click)="addAnswer()"
+    >
+      Add answer
+    </button>
+    <small id="answer-limit-{{ number() }}"
+      >You can add up to {{ letters.length }} answer fields.</small
+    >
+  </div>
+</fieldset>
