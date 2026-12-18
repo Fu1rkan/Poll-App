@@ -8,7 +8,7 @@ import { CreateSurveyDialog } from '../../components/create-survey-dialog/create
 import { Header } from '../../components/header/header';
 import { SurveyResults } from '../../components/survey-results/survey-results';
 import type { Question } from '../../models/question';
-import { isActive } from '../../models/survey';
+import { isActive, type Survey } from '../../models/survey';
 import type { SelectedAnswer, SurveySubmission } from '../../models/survey-submission';
 import { SurveyService } from '../../services/survey-service';
 import { hasValidAnswerCount } from '../../validators/survey-validators';
@@ -39,6 +39,25 @@ export class SurveyDetail {
     computation: () => new Map<string, Set<string>>(),
   });
   protected readonly active = signal(false);
+  private readonly liveId = computed(() =>
+    this.active() && this.survey.hasValue() ? this.survey.value()?.id : undefined,
+  );
+  private readonly updates = linkedSignal({
+    source: this.id,
+    computation: (): ReadonlyMap<string, Question> => new Map(),
+  });
+  protected readonly resultQuestions = computed<Survey['questions'] | null>(() => {
+    const survey = this.survey.hasValue() ? this.survey.value() : null;
+    if (!survey) return null;
+
+    // A refresh after submitting and a Realtime batch can arrive in either order.
+    const [first, ...rest] = survey.questions;
+    const latest = (question: Question) => {
+      const update = this.updates().get(question.id);
+      return update && update.submissionCount > question.submissionCount ? update : question;
+    };
+    return [latest(first), ...rest.map(latest)];
+  });
   protected readonly voteState = linkedSignal({
     source: this.id,
     computation: (): VoteState => 'idle',
@@ -68,6 +87,13 @@ export class SurveyDetail {
   });
 
   constructor() {
+    effect((onCleanup) => {
+      const id = this.liveId();
+      if (id) {
+        onCleanup(this.surveyService.watchResults(id, (results) => this.updates.set(results)));
+      }
+    });
+
     effect((onCleanup) => {
       const survey = this.survey.hasValue() ? this.survey.value() : null;
       let timer: ReturnType<typeof setTimeout>;

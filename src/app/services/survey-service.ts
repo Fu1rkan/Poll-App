@@ -9,6 +9,62 @@ import { SupabaseService } from './supabase-service';
 @Injectable({ providedIn: 'root' })
 export class SurveyService {
   private readonly client = inject(SupabaseService).client;
+  private channelNumber = 0;
+
+  watchResults(
+    surveyId: string,
+    onResults: (results: ReadonlyMap<string, Question>) => void,
+  ): () => void {
+    const controller = new AbortController();
+    const latest = new Map<string, Question>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let connected = false;
+
+    const queue = (row: QuestionRow) => {
+      if (controller.signal.aborted || row.survey_id !== surveyId) return;
+      const previous = latest.get(row.id);
+      if (previous && previous.submissionCount >= row.submission_count) return;
+      latest.set(row.id, mapQuestion(row));
+      timer ??= setTimeout(() => {
+        timer = undefined;
+        onResults(new Map(latest));
+      }, 80);
+    };
+
+    // A previous channel can still be leaving when the same survey is reopened.
+    const channel = this.client
+      .channel(`survey:${surveyId}:${++this.channelNumber}`, {
+        config: { postgres_changes_options: { wait: true } },
+      })
+      .on<QuestionRow>(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'questions',
+          filter: `survey_id=eq.${surveyId}`,
+        },
+        ({ new: row }) => queue(row),
+      )
+      .subscribe(async (status) => {
+        if (status !== 'SUBSCRIBED' || controller.signal.aborted) return;
+        if (connected) {
+          const { data } = await this.client
+            .from('questions')
+            .select('*')
+            .eq('survey_id', surveyId)
+            .abortSignal(controller.signal);
+          data?.forEach(queue);
+        }
+        connected = true;
+      });
+
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      void this.client.removeChannel(channel);
+    };
+  }
 
   async submitSurvey(submission: SurveySubmission): Promise<Survey['id']> {
     const { data } = await this.client
@@ -59,17 +115,21 @@ export class SurveyService {
   }
 }
 
+function mapQuestion(question: QuestionRow): Question {
+  return {
+    id: question.id,
+    surveyId: question.survey_id,
+    questionText: question.question_text,
+    options: question.options,
+    allowMultiple: question.allow_multiple,
+    position: question.position,
+    submissionCount: question.submission_count,
+  };
+}
+
 function mapSurvey(survey: SurveyRow & { questions: QuestionRow[] }): Survey {
   const [first, ...rest] = survey.questions
-    .map((question): Question => ({
-      id: question.id,
-      surveyId: question.survey_id,
-      questionText: question.question_text,
-      options: question.options,
-      allowMultiple: question.allow_multiple,
-      position: question.position,
-      submissionCount: question.submission_count,
-    }))
+    .map(mapQuestion)
     .sort((a, b) => a.position - b.position);
 
   if (!first) {

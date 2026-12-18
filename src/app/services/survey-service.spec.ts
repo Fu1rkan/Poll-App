@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import type { CreateSurveyInput } from '../models/create-survey-input';
 import type { SurveySubmission } from '../models/survey-submission';
-import { SUPABASE_CONFIG } from './supabase-service';
+import { SUPABASE_CONFIG, SupabaseService } from './supabase-service';
 import { SurveyService } from './survey-service';
 
 describe('SurveyService', () => {
@@ -58,6 +58,65 @@ describe('SurveyService', () => {
   }
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it('batches scoped updates, catches up on reconnect and stops pending work on leave', async ({
+    onTestFinished,
+  }) => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const channel = { on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() };
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      abortSignal: vi.fn().mockResolvedValue({ data: [{ ...question, submission_count: 10 }] }),
+    };
+    const client = {
+      channel: vi.fn().mockReturnValue(channel),
+      removeChannel: vi.fn(),
+      from: vi.fn().mockReturnValue(query),
+    };
+    TestBed.overrideProvider(SupabaseService, { useValue: { client } });
+    const receive = vi.fn();
+    const stop = TestBed.inject(SurveyService).watchResults(survey.id, receive);
+    expect(channel.on).toHaveBeenCalledWith(
+      'postgres_changes',
+      {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'questions',
+        filter: 'survey_id=eq.team',
+      },
+      expect.any(Function),
+    );
+    const status = channel.subscribe.mock.calls[0][0];
+    const update = channel.on.mock.calls[0][2];
+    await status('SUBSCRIBED');
+    update({ new: question });
+    update({ new: { ...question, id: 'day' } });
+    update({ new: { ...question, submission_count: 9 } });
+    update({ new: { ...question, survey_id: 'other', id: 'foreign' } });
+    vi.advanceTimersByTime(100);
+    expect(receive).toHaveBeenCalledTimes(1);
+    expect(receive.mock.calls[0][0].size).toBe(2);
+    expect(receive.mock.calls[0][0].get(question.id).submissionCount).toBe(9);
+    expect(client.from).not.toHaveBeenCalled();
+    await status('CHANNEL_ERROR');
+    await status('SUBSCRIBED');
+    expect(client.from).toHaveBeenCalledExactlyOnceWith('questions');
+    expect(query.eq).toHaveBeenCalledWith('survey_id', survey.id);
+    update({ new: question });
+    vi.advanceTimersByTime(100);
+    expect(receive.mock.calls[1][0].get(question.id).submissionCount).toBe(10);
+    update({ new: { ...question, submission_count: 11 } });
+    stop();
+    await status('SUBSCRIBED');
+    vi.advanceTimersByTime(100);
+    expect(receive).toHaveBeenCalledTimes(2);
+    expect(client.removeChannel).toHaveBeenCalledExactlyOnceWith(channel);
+    expect(client.from).toHaveBeenCalledTimes(1);
+  });
 
   it('posts the selected IDs once and requires confirmation for the same survey', async () => {
     const submission: SurveySubmission = {

@@ -105,7 +105,9 @@
         }
       }
     </article>
-    <app-survey-results [questions]="details.questions" [active]="active()" />
+    @if (resultQuestions(); as questions) {
+      <app-survey-results [questions]="questions" [active]="active()" />
+    }
   } @else {
     <p role="status">Survey not found.</p>
   }

@@ -8,6 +8,14 @@ import { createSampleSurveys } from '../../testing/sample-surveys';
 import { SurveyDetail } from './survey-detail';
 
 describe('Survey detail route', () => {
+  const stop = vi.fn();
+  const watchResults = vi.fn<SurveyService['watchResults']>().mockReturnValue(stop);
+
+  beforeEach(() => {
+    watchResults.mockClear();
+    stop.mockClear();
+  });
+
   async function openSurvey(endDate: string | null = null) {
     const [sample] = createSampleSurveys();
     const first = sample.questions[0];
@@ -24,7 +32,7 @@ describe('Survey detail route', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes),
-        { provide: SurveyService, useValue: { getSurveyById, submitSurvey } },
+        { provide: SurveyService, useValue: { getSurveyById, submitSurvey, watchResults } },
       ],
     });
     const router = await RouterTestingHarness.create();
@@ -39,6 +47,36 @@ describe('Survey detail route', () => {
     }
     return { router, component, page, complete, choose, first, submitSurvey, getSurveyById };
   }
+
+  it('updates results without losing selections or listening twice and cleans up on navigation', async () => {
+    const { router, component, page, choose, first, getSurveyById } = await openSurvey();
+    choose(0);
+    choose(3);
+    const vote = component.submission();
+    const [id, receive] = watchResults.mock.calls[0];
+    expect(id).toBe('first');
+    const updated = {
+      ...first,
+      submissionCount: 100,
+      options: [
+        { ...first.options[0], votes: 73 },
+        { ...first.options[1], votes: 27 },
+      ] as const,
+    };
+    receive(new Map([[first.id, updated]]));
+    router.detectChanges();
+    expect(page.querySelector('app-survey-results')?.textContent).toContain('73%');
+    expect(component.submission()).toEqual(vote);
+    expect(page.querySelectorAll('article input:checked')).toHaveLength(2);
+    expect(getSurveyById).toHaveBeenCalledTimes(1);
+    expect(watchResults).toHaveBeenCalledTimes(1);
+    await router.navigateByUrl('/survey/second');
+    await router.fixture.whenStable();
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(watchResults.mock.calls.map(([id]) => id)).toEqual(['first', 'second']);
+    router.fixture.destroy();
+    expect(stop).toHaveBeenCalledTimes(2);
+  });
 
   it('locks while submitting, reloads on confirmation and allows another independent vote', async () => {
     const { router, page, complete, choose, submitSurvey, getSurveyById, component } =
@@ -70,6 +108,7 @@ describe('Survey detail route', () => {
     await router.fixture.whenStable();
     expect(submitSurvey).toHaveBeenCalledTimes(2);
     expect(getSurveyById).toHaveBeenCalledTimes(3);
+    expect(watchResults).toHaveBeenCalledTimes(1);
   });
 
   it('preserves choices on uncertain delivery and locks if the server reports expiry', async () => {
@@ -156,6 +195,7 @@ describe('Survey detail route', () => {
     expect(complete.disabled).toBe(false);
     vi.advanceTimersByTime(5000);
     router.detectChanges();
+    expect(stop).toHaveBeenCalledTimes(1);
     expect(page.querySelectorAll('article input:disabled')).toHaveLength(4);
     expect(complete.disabled).toBe(true);
     expect(component.submission()).toBeNull();
@@ -177,12 +217,16 @@ describe('Survey detail route', () => {
       })
       .mockResolvedValueOnce({ ...survey, description: null, endDate: null });
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), { provide: SurveyService, useValue: { getSurveyById } }],
+      providers: [
+        provideRouter(routes),
+        { provide: SurveyService, useValue: { getSurveyById, watchResults } },
+      ],
     });
     const router = await RouterTestingHarness.create('/survey/first');
     await router.fixture.whenStable();
     const page = router.routeNativeElement!;
     expect(page.querySelector('time')?.textContent).toBe('Ends on 04.07.2020');
+    expect(watchResults).not.toHaveBeenCalled();
     expect(page.textContent).toContain('Category: ' + survey.category);
     expect(page.textContent).toContain('Choose your favourite activities.');
     expect(page.querySelectorAll('h2')[1].textContent).toContain('Which activities?');
@@ -205,7 +249,10 @@ describe('Survey detail route', () => {
       .mockResolvedValueOnce(null)
       .mockRejectedValueOnce(new Error('Offline'));
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes), { provide: SurveyService, useValue: { getSurveyById } }],
+      providers: [
+        provideRouter(routes),
+        { provide: SurveyService, useValue: { getSurveyById, watchResults } },
+      ],
     });
     const router = await RouterTestingHarness.create();
     async function open(id: string) {
