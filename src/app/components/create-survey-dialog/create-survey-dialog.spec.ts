@@ -237,6 +237,7 @@ describe('CreateSurveyDialog', () => {
   it('blocks duplicate submissions, edits and dismissal while publishing', async () => {
     fillValidSurvey();
     const dialog = host.querySelector('dialog')!;
+    expect(dialog.dispatchEvent(new Event('cancel', { cancelable: true }))).toBe(true);
     const form = host.querySelector('form')!;
     const publish = host.querySelector<HTMLButtonElement>('.primary-button')!;
     click('.primary-button');

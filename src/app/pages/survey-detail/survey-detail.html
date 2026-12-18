@@ -1,4 +1,13 @@
-<app-header logoVariant="purple" />
+<app-header logoVariant="purple">
+  <button
+    type="button"
+    class="primary-button create"
+    aria-haspopup="dialog"
+    (click)="creatingSurvey.set(true)"
+  >
+    Create survey
+  </button>
+</app-header>
 <main>
   @if (survey.isLoading()) {
     <p role="status">Loading survey…</p>
@@ -6,9 +15,76 @@
     <p role="alert">We couldn't load the survey. Please check your connection and try again.</p>
     <button type="button" class="primary-button" (click)="survey.reload()">Try again</button>
   } @else if (survey.value(); as details) {
-    <h1>{{ details.title }}</h1>
+    <article aria-labelledby="survey-title">
+      <div class="status">
+        <span class="badge">Published</span>
+        <a class="close" routerLink="/" aria-label="Close survey">
+          <img src="assets/icons/close.svg" alt="" width="24" height="24" />
+        </a>
+      </div>
+      <div class="metadata">
+        @if (details.endDate; as endDate) {
+          <time [attr.datetime]="endDate">Ends on {{ endDate | date: 'dd.MM.yyyy' }}</time>
+        } @else {
+          <span>No end date</span>
+        }
+        <span class="category">Category: {{ details.category }}</span>
+      </div>
+      <h1 id="survey-title">{{ details.title }}</h1>
+      @if (details.description; as description) {
+        <p class="description">{{ description }}</p>
+      }
+
+      <div class="questions">
+        @for (question of details.questions; track question.id) {
+          <section [attr.aria-labelledby]="'question-' + question.id">
+            <h2 [id]="'question-' + question.id">
+              <span>{{ $index + 1 }}.</span>{{ question.questionText }}
+            </h2>
+            @if (question.allowMultiple) {
+              <p class="hint">Multiple answers are possible.</p>
+            }
+            <div class="answers">
+              @for (option of question.options; track option.id) {
+                <label class="answer-option">
+                  <span class="choice">
+                    <input
+                      [type]="question.allowMultiple ? 'checkbox' : 'radio'"
+                      [name]="question.id"
+                      disabled
+                    />
+                  </span>
+                  <span
+                    ><strong>{{ letters[$index] }}.</strong><span>{{ option.text }}</span></span
+                  >
+                </label>
+              }
+            </div>
+          </section>
+        }
+      </div>
+      <button class="secondary-button complete" type="button" disabled>
+        <span>Complete survey</span>
+        <span class="mobile">Complete <img src="assets/icons/checkmark.svg" alt="" /></span>
+      </button>
+    </article>
   } @else {
     <p role="status">Survey not found.</p>
   }
-  <a routerLink="/">Back to home</a>
+  @if (!survey.hasValue() || !survey.value()) {
+    <a class="back" routerLink="/">Back to home</a>
+  }
 </main>
+@defer (when creatingSurvey()) {
+  @if (creatingSurvey()) {
+    <app-create-survey-dialog
+      (surveyCreated)="createdSurveyId.set($event)"
+      (closed)="creatingSurvey.set(false)"
+    />
+  } @else if (createdSurveyId(); as id) {
+    <app-confirmation-overlay
+      message="Your survey is now published!"
+      (closed)="openCreatedSurvey(id)"
+    />
+  }
+}

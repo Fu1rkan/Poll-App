@@ -3,7 +3,7 @@
   #dialog
   aria-labelledby="create-survey-title"
   [attr.closedby]="publishing ? 'none' : 'any'"
-  (cancel)="publishing && $event.preventDefault()"
+  (cancel)="publishState() !== 'publishing'"
   (close)="closed.emit()"
 >
   <header>
