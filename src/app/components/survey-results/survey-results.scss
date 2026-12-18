@@ -1,0 +1,108 @@
+:host {
+  display: block;
+  width: min(100%, 315px);
+  color: var(--color-primary-purple);
+}
+
+button {
+  display: none;
+}
+
+section {
+  display: grid;
+  gap: 24px;
+}
+
+#results-title {
+  font: 400 32px 'Nerko One', sans-serif;
+  color: var(--color-dark-text);
+
+  span {
+    color: var(--color-primary-orange);
+  }
+}
+
+p,
+h3 {
+  margin: 0;
+}
+
+.empty {
+  margin-block: 48px;
+  text-align: center;
+}
+
+h3,
+button {
+  font: 700 18px 'Mulish', sans-serif;
+}
+
+.question {
+  display: grid;
+  gap: 16px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 700;
+
+  strong {
+    color: #d79451;
+    font-weight: 800;
+  }
+}
+
+.bar,
+.bar > div {
+  height: 14px;
+  border-radius: 0 20px 20px 0;
+}
+
+.bar {
+  background: #ededed;
+  overflow: hidden;
+
+  > div {
+    background: var(--color-primary-orange);
+  }
+}
+
+@media (width < 1091px) {
+  :host {
+    margin-top: 40px;
+  }
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    background: transparent;
+
+    &::after {
+      content: '';
+      width: 24px;
+      height: 24px;
+      background: currentColor;
+      mask: url('../../../../public/assets/icons/arrow-drop-down.svg') center / contain no-repeat;
+    }
+
+    &[aria-expanded='true']::after {
+      transform: rotate(180deg);
+    }
+  }
+
+  button[aria-expanded='false'] + section {
+    display: none;
+  }
+
+  section {
+    margin-top: 24px;
+  }
+}

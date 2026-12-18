@@ -151,11 +151,12 @@ h2 {
   }
 }
 
-@media (min-width: 1089px) {
+@media (min-width: 1091px) {
   main:has(article) {
     display: grid;
     grid-template-columns: 702px 315px;
-    gap: 40px;
+    gap: 42px;
+    align-items: end;
   }
 }
 

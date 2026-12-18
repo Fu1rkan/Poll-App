@@ -6,6 +6,7 @@ import { map } from 'rxjs';
 import { ConfirmationOverlay } from '../../components/confirmation-overlay/confirmation-overlay';
 import { CreateSurveyDialog } from '../../components/create-survey-dialog/create-survey-dialog';
 import { Header } from '../../components/header/header';
+import { SurveyResults } from '../../components/survey-results/survey-results';
 import type { Question } from '../../models/question';
 import { isActive } from '../../models/survey';
 import type { SelectedAnswer, SurveySubmission } from '../../models/survey-submission';
@@ -15,7 +16,7 @@ import { hasValidAnswerCount } from '../../validators/survey-validators';
 type VoteState = 'idle' | 'submitting' | 'submitted' | 'ended' | 'rejected' | 'uncertain';
 
 @Component({
-  imports: [Header, RouterLink, DatePipe, CreateSurveyDialog, ConfirmationOverlay],
+  imports: [Header, RouterLink, DatePipe, CreateSurveyDialog, ConfirmationOverlay, SurveyResults],
   selector: 'app-survey-detail',
   styleUrl: './survey-detail.scss',
   templateUrl: './survey-detail.html',

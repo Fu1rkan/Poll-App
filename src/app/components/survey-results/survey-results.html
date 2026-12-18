@@ -1,0 +1,36 @@
+<button
+  type="button"
+  aria-controls="survey-results"
+  [attr.aria-expanded]="expanded()"
+  (click)="expanded.set(!expanded())"
+>
+  {{ expanded() ? 'Close results' : 'See results' }}
+</button>
+<section id="survey-results" aria-labelledby="results-title">
+  <div id="results-title" role="heading" aria-level="2">
+    Survey results
+    @if (active()) {
+      <span>LIVE</span>
+    }
+  </div>
+  @if (hasAnswers()) {
+    @for (question of questions(); track question.id) {
+      <div class="question">
+        <h3>{{ $index + 1 }}. {{ question.questionText }}</h3>
+        @for (option of question.options; track option.id) {
+          @let percent = percentage(option.votes, question.submissionCount);
+          <div class="row">
+            <span>{{ letters[$index] }}</span>
+            <div class="bar" aria-hidden="true">
+              <div [style.width.%]="percent"></div>
+            </div>
+            <strong>{{ percent }}%</strong>
+          </div>
+        }
+      </div>
+    }
+  } @else {
+    <p>Results will be shown here after participants complete the survey.</p>
+    <p class="empty">There are no answers yet.</p>
+  }
+</section>
