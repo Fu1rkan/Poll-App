@@ -1,6 +1,7 @@
 import { Component, computed, inject, resource, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { interval, map } from 'rxjs';
+import { ConfirmationOverlay } from '../../components/confirmation-overlay/confirmation-overlay';
 import { CreateSurveyDialog } from '../../components/create-survey-dialog/create-survey-dialog';
 import { Header } from '../../components/header/header';
 import { Hero } from '../../components/hero/hero';
@@ -12,7 +13,15 @@ import type { SurveyCategory } from '../../models/survey-category';
 import { SurveyService } from '../../services/survey-service';
 
 @Component({
-  imports: [Header, Hero, CreateSurveyDialog, HighlightCard, SurveyFilter, SurveyList],
+  imports: [
+    Header,
+    Hero,
+    CreateSurveyDialog,
+    ConfirmationOverlay,
+    HighlightCard,
+    SurveyFilter,
+    SurveyList,
+  ],
   selector: 'app-home',
   styleUrl: './home.scss',
   templateUrl: './home.html',
@@ -20,6 +29,7 @@ import { SurveyService } from '../../services/survey-service';
 export class Home {
   private readonly surveyService = inject(SurveyService);
   protected readonly creatingSurvey = signal(false);
+  protected readonly confirmationPending = signal(false);
   protected readonly createdSurveyId = signal<Survey['id'] | null>(null);
   protected readonly surveys = resource({
     params: this.createdSurveyId,
@@ -50,6 +60,11 @@ export class Home {
   protected readonly endingSoonSurveys = computed(() =>
     getEndingSoonSurveys(this.surveys.value(), this.now()),
   );
+
+  protected onSurveyCreated(id: Survey['id']): void {
+    this.createdSurveyId.set(id);
+    this.confirmationPending.set(true);
+  }
 }
 
 function isActive(survey: Survey, now: number): boolean {

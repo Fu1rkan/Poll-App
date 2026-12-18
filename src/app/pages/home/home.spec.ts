@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
+import { CreateSurveyDialog } from '../../components/create-survey-dialog/create-survey-dialog';
+import { surveyCategories } from '../../models/survey-category';
 import { SurveyService } from '../../services/survey-service';
 import { createSampleSurveys } from '../../testing/sample-surveys';
 import { getEndingSoonSurveys, Home } from './home';
@@ -12,13 +14,17 @@ describe('Home surveys', () => {
   function createHome(
     getSurveys = vi.fn<SurveyService['getSurveys']>().mockResolvedValue(createSampleSurveys()),
   ) {
+    const createSurvey = vi.fn<SurveyService['createSurvey']>();
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: SurveyService, useValue: { getSurveys } }],
+      providers: [
+        provideRouter([]),
+        { provide: SurveyService, useValue: { getSurveys, createSurvey } },
+      ],
     });
     const fixture = TestBed.createComponent(Home);
     const host = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
-    return { fixture, host, getSurveys };
+    return { fixture, host, getSurveys, createSurvey };
   }
 
   async function renderHome() {
@@ -69,6 +75,56 @@ describe('Home surveys', () => {
     expect(getSurveys).toHaveBeenCalledTimes(2);
     expect(host.querySelector('app-survey-list')?.textContent).toContain(survey.title);
     expect(host.querySelector('app-highlight-card')?.textContent).toContain(survey.title);
+  });
+
+  it('shows confirmation only after a successful publish and the draft dialog closing', async ({
+    onTestFinished,
+  }) => {
+    onTestFinished(mockShowModal());
+    const { fixture, host, createSurvey, getSurveys } = createHome();
+    createSurvey.mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValueOnce('new-id');
+    await fixture.whenStable();
+    const trigger = host.querySelector<HTMLButtonElement>('app-hero button')!;
+    trigger.click();
+    await fixture.whenStable();
+    const draft = fixture.debugElement.query(By.directive(CreateSurveyDialog));
+    draft.injector.get(CreateSurveyDialog).form.setValue({
+      title: 'Team lunch',
+      category: surveyCategories.team,
+      description: null,
+      endDate: null,
+      questions: [{ questionText: 'When?', options: ['Monday', 'Tuesday'], allowMultiple: false }],
+    });
+    fixture.detectChanges();
+    const dialog = host.querySelector('dialog')!;
+    dialog.close = vi.fn();
+    const publish = dialog.querySelector<HTMLButtonElement>('.primary-button')!;
+    const confirmation = () => host.querySelector('app-confirmation-overlay dialog');
+
+    publish.click();
+    await fixture.whenStable();
+    expect(dialog.querySelector('[role="alert"]')).not.toBeNull();
+    expect(dialog.close).not.toHaveBeenCalled();
+    expect(confirmation()).toBeNull();
+
+    publish.click();
+    await fixture.whenStable();
+    expect(dialog.close).toHaveBeenCalledTimes(1);
+    expect(confirmation()).toBeNull();
+    dialog.dispatchEvent(new Event('close'));
+    await fixture.whenStable();
+    expect(host.querySelector('app-create-survey-dialog')).toBeNull();
+    expect(confirmation()?.querySelector('h2')?.textContent).toBe('Your survey is now published!');
+
+    confirmation()!.dispatchEvent(new Event('close'));
+    await fixture.whenStable();
+    expect(confirmation()).toBeNull();
+    trigger.click();
+    await fixture.whenStable();
+    host.querySelector('dialog')!.dispatchEvent(new Event('close'));
+    await fixture.whenStable();
+    expect(confirmation()).toBeNull();
+    expect(getSurveys).toHaveBeenCalledTimes(2);
   });
 
   it('opens a fresh draft from the hero after closing with Cancel', async ({ onTestFinished }) => {

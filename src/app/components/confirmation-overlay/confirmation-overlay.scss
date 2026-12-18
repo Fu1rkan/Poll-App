@@ -1,0 +1,62 @@
+dialog {
+  width: 357px;
+  max-width: calc(100% - 18px);
+  min-height: 86px;
+  margin: auto;
+  padding: 9px 14px 14px 26px;
+  border: none;
+  border-radius: 6px 70px 6px 6px;
+  background-color: var(--color-filter-background);
+  color: var(--color-dark-text);
+
+  &[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: start;
+    gap: 5px;
+  }
+
+  &::backdrop {
+    background-color: rgb(0 0 0 / 60%);
+  }
+}
+
+h2 {
+  margin: 5px 0 0;
+  font-size: 24px;
+  line-height: 29px;
+  overflow-wrap: anywhere;
+}
+
+button {
+  display: grid;
+  place-items: center;
+  height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+
+  &:focus-visible {
+    outline-offset: -6px;
+  }
+
+  span {
+    width: 24px;
+    height: 24px;
+    font:
+      28px/20px 'Mulish',
+      sans-serif;
+  }
+}
+
+@media (max-width: 600px) {
+  dialog {
+    min-height: 169px;
+  }
+
+  h2 {
+    margin-top: 13px;
+  }
+}

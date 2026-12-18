@@ -34,11 +34,16 @@
     }
   </section>
 </main>
-@if (creatingSurvey()) {
-  @defer (on immediate) {
+@defer (when creatingSurvey()) {
+  @if (creatingSurvey()) {
     <app-create-survey-dialog
-      (surveyCreated)="createdSurveyId.set($event)"
+      (surveyCreated)="onSurveyCreated($event)"
       (closed)="creatingSurvey.set(false)"
+    />
+  } @else if (confirmationPending()) {
+    <app-confirmation-overlay
+      message="Your survey is now published!"
+      (closed)="confirmationPending.set(false)"
     />
   }
 }
