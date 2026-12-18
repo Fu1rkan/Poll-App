@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import type { CreateSurveyInput } from '../models/create-survey-input';
+import type { QuestionRow, SurveyRow } from '../models/database';
 import type { Question } from '../models/question';
 import type { Survey } from '../models/survey';
 import { SupabaseService } from './supabase-service';
@@ -27,32 +28,48 @@ export class SurveyService {
       .abortSignal(abortSignal)
       .throwOnError();
 
-    return data.map((survey): Survey => {
-      const [first, ...rest] = survey.questions
-        .map((question): Question => ({
-          id: question.id,
-          surveyId: question.survey_id,
-          questionText: question.question_text,
-          options: question.options,
-          allowMultiple: question.allow_multiple,
-          position: question.position,
-          submissionCount: question.submission_count,
-        }))
-        .sort((a, b) => a.position - b.position);
-
-      if (!first) {
-        throw new Error('A survey must have at least one question.');
-      }
-
-      return {
-        id: survey.id,
-        title: survey.title,
-        description: survey.description,
-        category: survey.category,
-        createdAt: survey.created_at,
-        endDate: survey.end_date,
-        questions: [first, ...rest],
-      };
-    });
+    return data.map(mapSurvey);
   }
+
+  async getSurveyById(id: string, abortSignal: AbortSignal): Promise<Survey | null> {
+    if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) return null;
+
+    const { data } = await this.client
+      .from('surveys')
+      .select('*, questions(*)')
+      .eq('id', id)
+      .abortSignal(abortSignal)
+      .maybeSingle()
+      .throwOnError();
+
+    return data ? mapSurvey(data) : null;
+  }
+}
+
+function mapSurvey(survey: SurveyRow & { questions: QuestionRow[] }): Survey {
+  const [first, ...rest] = survey.questions
+    .map((question): Question => ({
+      id: question.id,
+      surveyId: question.survey_id,
+      questionText: question.question_text,
+      options: question.options,
+      allowMultiple: question.allow_multiple,
+      position: question.position,
+      submissionCount: question.submission_count,
+    }))
+    .sort((a, b) => a.position - b.position);
+
+  if (!first) {
+    throw new Error('A survey must have at least one question.');
+  }
+
+  return {
+    id: survey.id,
+    title: survey.title,
+    description: survey.description,
+    category: survey.category,
+    createdAt: survey.created_at,
+    endDate: survey.end_date,
+    questions: [first, ...rest],
+  };
 }

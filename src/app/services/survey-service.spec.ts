@@ -58,6 +58,35 @@ describe('SurveyService', () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
+  it('loads one survey and maps its options and question order in one request', async () => {
+    const id = 'a4d5adbf-5a9c-438c-be49-a060089ae92e';
+    const second = { ...question, survey_id: id };
+    const first = { ...second, id: 'day', position: 0 };
+    const { service, request } = mockRequest(
+      Response.json([{ ...survey, id, questions: [second, first] }]),
+    );
+    const result = await service.getSurveyById(id, new AbortController().signal);
+    expect(request).toHaveBeenCalledTimes(1);
+    const url = new URL(String(request.mock.calls[0][0]));
+    expect(url.searchParams.get('id')).toBe('eq.' + id);
+    expect(url.searchParams.get('select')).toContain('questions(');
+    expect(result?.questions.map((q) => q.position)).toEqual([0, 1]);
+    expect(result?.questions[0].options).toEqual(first.options);
+  });
+
+  it('skips invalid IDs and distinguishes missing surveys from connection errors', async () => {
+    const { service, request } = mockRequest(Response.json([]));
+    const signal = new AbortController().signal;
+    for (const id of ['', 'bad', 'a4d5adbf-5a9c-438c-be49-a060089ae92x']) {
+      await expect(service.getSurveyById(id, signal)).resolves.toBeNull();
+    }
+    expect(request).not.toHaveBeenCalled();
+    const id = 'a4d5adbf-5a9c-438c-be49-a060089ae92e';
+    await expect(service.getSurveyById(id, signal)).resolves.toBeNull();
+    request.mockResolvedValueOnce(Response.json({ message: 'Denied' }, { status: 403 }));
+    await expect(service.getSurveyById(id, signal)).rejects.toThrow('Denied');
+  });
+
   it('sends the draft to create_survey and returns the new ID', async () => {
     const id = 'a4d5adbf-5a9c-438c-be49-a060089ae92e';
     const { request, service } = mockRequest(Response.json(id));

@@ -2,12 +2,12 @@ import type { CreateSurveyInput } from './create-survey-input';
 import type { Question } from './question';
 import type { Survey } from './survey';
 
-type SurveyRow = Pick<Survey, 'id' | 'title' | 'description' | 'category'> & {
+export type SurveyRow = Pick<Survey, 'id' | 'title' | 'description' | 'category'> & {
   created_at: Survey['createdAt'];
   end_date: Survey['endDate'];
 };
 
-type QuestionRow = Pick<Question, 'id' | 'options' | 'position'> & {
+export type QuestionRow = Pick<Question, 'id' | 'options' | 'position'> & {
   survey_id: Question['surveyId'];
   question_text: Question['questionText'];
   allow_multiple: Question['allowMultiple'];

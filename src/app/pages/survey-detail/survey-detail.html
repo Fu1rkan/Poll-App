@@ -1,0 +1,14 @@
+<app-header logoVariant="purple" />
+<main>
+  @if (survey.isLoading()) {
+    <p role="status">Loading survey…</p>
+  } @else if (survey.error()) {
+    <p role="alert">We couldn't load the survey. Please check your connection and try again.</p>
+    <button type="button" class="primary-button" (click)="survey.reload()">Try again</button>
+  } @else if (survey.value(); as details) {
+    <h1>{{ details.title }}</h1>
+  } @else {
+    <p role="status">Survey not found.</p>
+  }
+  <a routerLink="/">Back to home</a>
+</main>

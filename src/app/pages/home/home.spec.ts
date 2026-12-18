@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { vi } from 'vitest';
 import { CreateSurveyDialog } from '../../components/create-survey-dialog/create-survey-dialog';
 import { surveyCategories } from '../../models/survey-category';
@@ -56,25 +56,19 @@ describe('Home surveys', () => {
     };
   }
 
-  it('refreshes surveys once per new ID without reloading the page', async ({ onTestFinished }) => {
-    onTestFinished(mockShowModal());
-    const [survey] = createSampleSurveys();
-    const getSurveys = vi
-      .fn<SurveyService['getSurveys']>()
-      .mockResolvedValueOnce([])
-      .mockResolvedValueOnce([survey]);
-    const { fixture, host } = createHome(getSurveys);
-    await fixture.whenStable();
-    expect(host.querySelector('app-survey-list')).toBeNull();
-    host.querySelector<HTMLButtonElement>('app-hero button')!.click();
-    await fixture.whenStable();
-    const dialog = fixture.debugElement.query(By.css('app-create-survey-dialog'));
-    dialog.triggerEventHandler('surveyCreated', survey.id);
-    await fixture.whenStable();
-
-    expect(getSurveys).toHaveBeenCalledTimes(2);
-    expect(host.querySelector('app-survey-list')?.textContent).toContain(survey.title);
-    expect(host.querySelector('app-highlight-card')?.textContent).toContain(survey.title);
+  it('routes highlights, active cards and past cards to their survey', async () => {
+    const { fixture, host, list, past } = await renderHome();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    host.querySelector<HTMLButtonElement>('app-highlight-card button')!.click();
+    list.querySelector<HTMLButtonElement>('app-survey-card button')!.click();
+    past.click();
+    fixture.detectChanges();
+    list.querySelector<HTMLButtonElement>('app-survey-card button')!.click();
+    expect(navigate.mock.calls).toEqual([
+      [['/survey', 'team-event']],
+      [['/survey', 'gaming']],
+      [['/survey', 'movie-night']],
+    ]);
   });
 
   it('shows confirmation only after a successful publish and the draft dialog closing', async ({
@@ -82,6 +76,7 @@ describe('Home surveys', () => {
   }) => {
     onTestFinished(mockShowModal());
     const { fixture, host, createSurvey, getSurveys } = createHome();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     createSurvey.mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValueOnce('new-id');
     await fixture.whenStable();
     const trigger = host.querySelector<HTMLButtonElement>('app-hero button')!;
@@ -116,15 +111,18 @@ describe('Home surveys', () => {
     expect(host.querySelector('app-create-survey-dialog')).toBeNull();
     expect(confirmation()?.querySelector('h2')?.textContent).toBe('Your survey is now published!');
 
+    expect(navigate).not.toHaveBeenCalled();
     confirmation()!.dispatchEvent(new Event('close'));
     await fixture.whenStable();
+    expect(navigate).toHaveBeenCalledWith(['/survey', 'new-id']);
     expect(confirmation()).toBeNull();
     trigger.click();
     await fixture.whenStable();
     host.querySelector('dialog')!.dispatchEvent(new Event('close'));
     await fixture.whenStable();
     expect(confirmation()).toBeNull();
-    expect(getSurveys).toHaveBeenCalledTimes(2);
+    expect(getSurveys).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledTimes(1);
   });
 
   it('opens a fresh draft from the hero after closing with Cancel', async ({ onTestFinished }) => {

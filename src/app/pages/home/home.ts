@@ -1,5 +1,6 @@
 import { Component, computed, inject, resource, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { Router } from '@angular/router';
 import { interval, map } from 'rxjs';
 import { ConfirmationOverlay } from '../../components/confirmation-overlay/confirmation-overlay';
 import { CreateSurveyDialog } from '../../components/create-survey-dialog/create-survey-dialog';
@@ -28,11 +29,10 @@ import { SurveyService } from '../../services/survey-service';
 })
 export class Home {
   private readonly surveyService = inject(SurveyService);
+  private readonly router = inject(Router);
   protected readonly creatingSurvey = signal(false);
-  protected readonly confirmationPending = signal(false);
   protected readonly createdSurveyId = signal<Survey['id'] | null>(null);
   protected readonly surveys = resource({
-    params: this.createdSurveyId,
     loader: ({ abortSignal }) => this.surveyService.getSurveys(abortSignal),
     defaultValue: [],
   });
@@ -61,9 +61,8 @@ export class Home {
     getEndingSoonSurveys(this.surveys.value(), this.now()),
   );
 
-  protected onSurveyCreated(id: Survey['id']): void {
-    this.createdSurveyId.set(id);
-    this.confirmationPending.set(true);
+  protected openSurvey(id: Survey['id']): void {
+    void this.router.navigate(['/survey', id]);
   }
 }
 

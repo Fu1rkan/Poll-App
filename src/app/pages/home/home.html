@@ -19,7 +19,11 @@
         <ul class="highlights">
           @for (survey of endingSoonSurveys(); track survey.id) {
             <li>
-              <app-highlight-card [survey]="survey" [now]="now()" />
+              <app-highlight-card
+                [survey]="survey"
+                [now]="now()"
+                (surveySelected)="openSurvey($event)"
+              />
             </li>
           }
         </ul>
@@ -30,6 +34,7 @@
         [status]="surveyStatus()"
         [category]="selectedCategory()"
         [now]="now()"
+        (surveySelected)="openSurvey($event)"
       />
     }
   </section>
@@ -37,13 +42,13 @@
 @defer (when creatingSurvey()) {
   @if (creatingSurvey()) {
     <app-create-survey-dialog
-      (surveyCreated)="onSurveyCreated($event)"
+      (surveyCreated)="createdSurveyId.set($event)"
       (closed)="creatingSurvey.set(false)"
     />
-  } @else if (confirmationPending()) {
+  } @else if (createdSurveyId(); as id) {
     <app-confirmation-overlay
       message="Your survey is now published!"
-      (closed)="confirmationPending.set(false)"
+      (closed)="createdSurveyId.set(null); openSurvey(id)"
     />
   }
 }

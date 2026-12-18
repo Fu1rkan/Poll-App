@@ -1,4 +1,14 @@
 import { Routes } from '@angular/router';
-import { Home } from './pages/home/home';
 
-export const routes: Routes = [{ path: '', component: Home }];
+const loadSurveyDetail = () =>
+  import('./pages/survey-detail/survey-detail').then((m) => m.SurveyDetail);
+
+export const routes: Routes = [
+  {
+    path: '',
+    pathMatch: 'full',
+    loadComponent: () => import('./pages/home/home').then((m) => m.Home),
+  },
+  { path: 'survey/:id', loadComponent: loadSurveyDetail },
+  { path: 'survey', children: [{ path: '**', loadComponent: loadSurveyDetail }] },
+];
