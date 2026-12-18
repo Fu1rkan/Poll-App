@@ -22,14 +22,16 @@
   } @else if (survey.value(); as details) {
     <article aria-labelledby="survey-title">
       <div class="status">
-        <span class="badge">Published</span>
+        <span class="badge">{{ active() ? 'Published' : 'Ended' }}</span>
         <a class="close" routerLink="/" aria-label="Close survey">
           <img src="assets/icons/close.svg" alt="" width="24" height="24" />
         </a>
       </div>
       <div class="metadata">
         @if (details.endDate; as endDate) {
-          <time [attr.datetime]="endDate">Ends on {{ endDate | date: 'dd.MM.yyyy' }}</time>
+          <time [attr.datetime]="endDate"
+            >{{ active() ? 'Ends on' : 'Ended on' }} {{ endDate | date: 'dd.MM.yyyy' }}</time
+          >
         } @else {
           <span>No end date</span>
         }
@@ -72,19 +74,21 @@
           </section>
         }
       </div>
-      <button
-        class="secondary-button complete"
-        type="button"
-        [disabled]="!submission()"
-        (click)="submitVote()"
-      >
-        @if (voteState() === 'submitting') {
-          Submitting...
-        } @else {
-          <span>Complete survey</span>
-          <span class="mobile">Complete <img src="assets/icons/checkmark.svg" alt="" /></span>
-        }
-      </button>
+      @if (active()) {
+        <button
+          class="secondary-button complete"
+          type="button"
+          [disabled]="!submission()"
+          (click)="submitVote()"
+        >
+          @if (voteState() === 'submitting') {
+            Submitting...
+          } @else {
+            <span>Complete survey</span>
+            <span class="mobile">Complete <img src="assets/icons/checkmark.svg" alt="" /></span>
+          }
+        </button>
+      }
       @switch (voteState()) {
         @case ('submitted') {
           <p class="feedback" role="status">Your vote has been submitted.</p>

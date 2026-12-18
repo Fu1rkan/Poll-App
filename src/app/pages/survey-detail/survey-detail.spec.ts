@@ -127,7 +127,7 @@ describe('Survey detail route', () => {
     await router.fixture.whenStable();
     expect(page.textContent).toContain('This survey has ended.');
     expect(page.querySelectorAll('article input:disabled')).toHaveLength(4);
-    expect(complete.disabled).toBe(true);
+    expect(page.querySelector('.complete')).toBeNull();
   });
 
   it('retries only the read if refreshing a confirmed vote fails', async () => {
@@ -197,7 +197,11 @@ describe('Survey detail route', () => {
     router.detectChanges();
     expect(stop).toHaveBeenCalledTimes(1);
     expect(page.querySelectorAll('article input:disabled')).toHaveLength(4);
-    expect(complete.disabled).toBe(true);
+    expect(page.querySelector('.complete')).toBeNull();
+    expect(page.querySelector('.badge')?.textContent).toBe('Ended');
+    expect(page.querySelector('time')?.textContent).toContain('Ended on');
+    expect(page.querySelector('app-survey-results')?.textContent).toContain('Survey results');
+    expect(page.textContent).not.toContain('LIVE');
     expect(component.submission()).toBeNull();
   });
 
@@ -225,7 +229,7 @@ describe('Survey detail route', () => {
     const router = await RouterTestingHarness.create('/survey/first');
     await router.fixture.whenStable();
     const page = router.routeNativeElement!;
-    expect(page.querySelector('time')?.textContent).toBe('Ends on 04.07.2020');
+    expect(page.querySelector('time')?.textContent).toBe('Ended on 04.07.2020');
     expect(watchResults).not.toHaveBeenCalled();
     expect(page.textContent).toContain('Category: ' + survey.category);
     expect(page.textContent).toContain('Choose your favourite activities.');
@@ -233,7 +237,7 @@ describe('Survey detail route', () => {
     expect(page.querySelectorAll('.hint')).toHaveLength(1);
     expect(page.querySelectorAll('input[type=radio]:disabled')).toHaveLength(2);
     expect(page.querySelectorAll('input[type=checkbox]:disabled')).toHaveLength(2);
-    expect(page.querySelector('article button:disabled')).not.toBeNull();
+    expect(page.querySelector('.complete')).toBeNull();
     await router.navigateByUrl('/survey/second');
     await router.fixture.whenStable();
     expect(page.textContent).toContain('No end date');
