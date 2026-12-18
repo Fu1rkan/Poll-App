@@ -120,9 +120,19 @@ h2 {
     pointer-events: none;
   }
 
+  &:hover:has(input:enabled) {
+    background-color: var(--color-answer-hover);
+  }
+
   .choice {
     padding: 3px;
   }
+}
+
+.feedback {
+  margin: 12px 0 0;
+  text-align: right;
+  font-size: 14px;
 }
 
 .complete {
@@ -134,6 +144,10 @@ h2 {
 
   &:disabled {
     opacity: 1;
+  }
+
+  &:enabled {
+    background-color: var(--color-primary-orange);
   }
 }
 
@@ -199,7 +213,6 @@ h2 {
     width: 147px;
     min-height: 48px;
     margin-top: 40px;
-    background: var(--color-primary-orange);
     font-size: 18px;
 
     .mobile {

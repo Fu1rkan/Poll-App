@@ -3,11 +3,24 @@ import type { CreateSurveyInput } from '../models/create-survey-input';
 import type { QuestionRow, SurveyRow } from '../models/database';
 import type { Question } from '../models/question';
 import type { Survey } from '../models/survey';
+import type { SurveySubmission } from '../models/survey-submission';
 import { SupabaseService } from './supabase-service';
 
 @Injectable({ providedIn: 'root' })
 export class SurveyService {
   private readonly client = inject(SupabaseService).client;
+
+  async submitSurvey(submission: SurveySubmission): Promise<Survey['id']> {
+    const { data } = await this.client
+      .rpc('submit_survey', { p_submission: submission })
+      .retry(false)
+      .throwOnError();
+
+    if (data !== submission.surveyId) {
+      throw new Error('The vote could not be confirmed.');
+    }
+    return data;
+  }
 
   async createSurvey(survey: CreateSurveyInput): Promise<Survey['id']> {
     const { data } = await this.client

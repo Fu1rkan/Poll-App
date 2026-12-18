@@ -9,10 +9,15 @@
   </button>
 </app-header>
 <main>
-  @if (survey.isLoading()) {
+  @if (survey.isLoading() && !survey.hasValue()) {
     <p role="status">Loading survey…</p>
   } @else if (survey.error()) {
-    <p role="alert">We couldn't load the survey. Please check your connection and try again.</p>
+    @if (voteState() === 'submitted') {
+      <p role="status">Your vote has been submitted.</p>
+      <p role="alert">We couldn't refresh the survey. Try loading it again.</p>
+    } @else {
+      <p role="alert">We couldn't load the survey. Please check your connection and try again.</p>
+    }
     <button type="button" class="primary-button" (click)="survey.reload()">Try again</button>
   } @else if (survey.value(); as details) {
     <article aria-labelledby="survey-title">
@@ -49,9 +54,13 @@
                 <label class="answer-option">
                   <span class="choice">
                     <input
+                      #choice
                       [type]="question.allowMultiple ? 'checkbox' : 'radio'"
                       [name]="question.id"
-                      disabled
+                      [value]="option.id"
+                      [checked]="selections().get(question.id)?.has(option.id) ?? false"
+                      [disabled]="locked()"
+                      (change)="selectAnswer(question, option.id, choice.checked)"
                     />
                   </span>
                   <span
@@ -63,10 +72,38 @@
           </section>
         }
       </div>
-      <button class="secondary-button complete" type="button" disabled>
-        <span>Complete survey</span>
-        <span class="mobile">Complete <img src="assets/icons/checkmark.svg" alt="" /></span>
+      <button
+        class="secondary-button complete"
+        type="button"
+        [disabled]="!submission()"
+        (click)="submitVote()"
+      >
+        @if (voteState() === 'submitting') {
+          Submitting...
+        } @else {
+          <span>Complete survey</span>
+          <span class="mobile">Complete <img src="assets/icons/checkmark.svg" alt="" /></span>
+        }
       </button>
+      @switch (voteState()) {
+        @case ('submitted') {
+          <p class="feedback" role="status">Your vote has been submitted.</p>
+        }
+        @case ('ended') {
+          <p class="feedback" role="alert">This survey has ended. Your vote was not submitted.</p>
+        }
+        @case ('rejected') {
+          <p class="feedback" role="alert">
+            Your vote was not accepted. Please check your answers and try again.
+          </p>
+        }
+        @case ('uncertain') {
+          <p class="feedback" role="alert">
+            We couldn't confirm your vote. It may have been saved. Trying again could count it
+            twice.
+          </p>
+        }
+      }
     </article>
   } @else {
     <p role="status">Survey not found.</p>

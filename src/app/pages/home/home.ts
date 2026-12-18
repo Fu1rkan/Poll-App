@@ -9,7 +9,7 @@ import { Hero } from '../../components/hero/hero';
 import { HighlightCard } from '../../components/highlight-card/highlight-card';
 import { SurveyFilter } from '../../components/survey-filter/survey-filter';
 import { SurveyList } from '../../components/survey-list/survey-list';
-import type { Survey, SurveyStatus } from '../../models/survey';
+import { isActive, type Survey, type SurveyStatus } from '../../models/survey';
 import type { SurveyCategory } from '../../models/survey-category';
 import { SurveyService } from '../../services/survey-service';
 
@@ -64,10 +64,6 @@ export class Home {
   protected openSurvey(id: Survey['id']): void {
     void this.router.navigate(['/survey', id]);
   }
-}
-
-function isActive(survey: Survey, now: number): boolean {
-  return survey.endDate === null || Date.parse(survey.endDate) > now;
 }
 
 export function getEndingSoonSurveys(surveys: readonly Survey[], now: number): Survey[] {

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 import type { CreateSurveyInput } from '../models/create-survey-input';
+import type { SurveySubmission } from '../models/survey-submission';
 import { SUPABASE_CONFIG } from './supabase-service';
 import { SurveyService } from './survey-service';
 
@@ -57,6 +58,24 @@ describe('SurveyService', () => {
   }
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it('posts the selected IDs once and requires confirmation for the same survey', async () => {
+    const submission: SurveySubmission = {
+      surveyId: survey.id,
+      answers: [{ questionId: question.id, selectedOptionIds: ['walk', 'quiz'] }],
+    };
+    const { request, service } = mockRequest(Response.json(survey.id));
+    await expect(service.submitSurvey(submission)).resolves.toBe(survey.id);
+    const [url, options] = request.mock.calls[0];
+    expect(new URL(String(url)).pathname).toBe('/rest/v1/rpc/submit_survey');
+    expect(options?.method).toBe('POST');
+    expect(options?.body).toBe(JSON.stringify({ p_submission: submission }));
+    request.mockResolvedValueOnce(Response.json('other'));
+    await expect(service.submitSurvey(submission)).rejects.toThrow('could not be confirmed');
+    request.mockRejectedValueOnce(new TypeError('Offline'));
+    await expect(service.submitSurvey(submission)).rejects.toThrow();
+    expect(request).toHaveBeenCalledTimes(3);
+  });
 
   it('loads one survey and maps its options and question order in one request', async () => {
     const id = 'a4d5adbf-5a9c-438c-be49-a060089ae92e';

@@ -2,6 +2,10 @@ import type { Question } from './question';
 
 export type SurveyStatus = 'active' | 'past';
 
+export function isActive(survey: Survey, now: number): boolean {
+  return survey.endDate === null || Date.parse(survey.endDate) > now;
+}
+
 export interface Survey {
   id: string;
   title: string;

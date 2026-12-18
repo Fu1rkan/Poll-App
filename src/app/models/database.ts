@@ -1,6 +1,7 @@
 import type { CreateSurveyInput } from './create-survey-input';
 import type { Question } from './question';
 import type { Survey } from './survey';
+import type { SurveySubmission } from './survey-submission';
 
 export type SurveyRow = Pick<Survey, 'id' | 'title' | 'description' | 'category'> & {
   created_at: Survey['createdAt'];
@@ -40,6 +41,10 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
+      submit_survey: {
+        Args: { p_submission: SurveySubmission };
+        Returns: Survey['id'];
+      };
       create_survey: {
         Args: { p_survey: CreateSurveyInput };
         Returns: Survey['id'];
