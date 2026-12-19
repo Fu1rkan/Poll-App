@@ -89,6 +89,20 @@ export class SurveyService {
     return stopWatching;
   }
 
+  static getVoteErrorState(error: unknown): 'ended' | 'rejected' | 'uncertain' {
+    if (!error || typeof error !== 'object' || !('code' in error)) return 'uncertain';
+
+    switch (error.code) {
+      case 'PS001':
+        return 'ended';
+      case 'PS002':
+      case '22023':
+        return 'rejected';
+      default:
+        return 'uncertain';
+    }
+  }
+
   async submitSurvey(submission: SurveySubmission): Promise<Survey['id']> {
     const { data } = await this.client
       .rpc('submit_survey', { p_submission: submission })

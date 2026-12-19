@@ -166,16 +166,9 @@ export class SurveyDetail {
   }
 
   private handleVoteError(error: unknown): void {
-    if (!(error instanceof Error) || !('code' in error) || error.code !== '22023') {
-      this.voteState.set('uncertain');
-      return;
-    }
-    if (error.message === 'This survey has ended.') {
-      this.active.set(false);
-      this.voteState.set('ended');
-      return;
-    }
-    this.voteState.set('rejected');
+    const state = SurveyService.getVoteErrorState(error);
+    if (state === 'ended') this.active.set(false);
+    this.voteState.set(state);
   }
 
   private finishVote(): void {

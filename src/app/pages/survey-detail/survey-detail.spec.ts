@@ -138,7 +138,7 @@ describe('Survey detail route', () => {
     const { router, page, complete, choose, submitSurvey } = await openSurvey();
     submitSurvey
       .mockRejectedValueOnce(new TypeError('Offline'))
-      .mockRejectedValueOnce(Object.assign(new Error('This survey has ended.'), { code: '22023' }));
+      .mockRejectedValueOnce({ code: 'PS001', message: 'Voting closed.' });
     choose(0);
     choose(2);
     complete.click();

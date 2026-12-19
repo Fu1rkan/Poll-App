@@ -54,7 +54,7 @@ begin
   select s.end_date into deadline
   from public.surveys as s where s.id = target_id for update;
   if not found then
-    raise exception 'Survey not found.' using errcode = '22023';
+    raise exception 'Survey not found.' using errcode = 'PS002';
   end if;
 
   perform q.id from public.questions as q
@@ -63,7 +63,7 @@ begin
 
   -- A survey may have ended while this transaction waited for a lock.
   if deadline <= pg_catalog.clock_timestamp() then
-    raise exception 'This survey has ended.' using errcode = '22023';
+    raise exception 'This survey has ended.' using errcode = 'PS001';
   end if;
   if question_count <> pg_catalog.jsonb_array_length(answers) then
     raise exception 'Answer every question exactly once.' using errcode = '22023';
@@ -197,13 +197,25 @@ begin
   select jsonb_agg(q order by q.id) into before_rejections
   from public.questions q where q.survey_id in (open_id, expired_id, future_id);
 
+  begin
+    perform public.submit_survey(valid || jsonb_build_object('surveyId', gen_random_uuid()));
+    raise exception 'Unexpectedly accepted a missing survey.';
+  exception when sqlstate 'PS002' then
+    null;
+  end;
+
+  begin
+    perform public.submit_survey(jsonb_build_object('surveyId', expired_id, 'answers',
+      jsonb_build_array(single_answer || jsonb_build_object('questionId', foreign_id))));
+    raise exception 'Unexpectedly accepted an expired survey.';
+  exception when sqlstate 'PS001' then
+    null;
+  end;
+
   for invalid in
     select payload from (values
       (null::jsonb), ('null'::jsonb), ('[]'::jsonb), ('{}'::jsonb),
       (valid || '{"surveyId":"invalid"}'),
-      (valid || jsonb_build_object('surveyId', gen_random_uuid())),
-      (jsonb_build_object('surveyId', expired_id, 'answers', jsonb_build_array(
-        single_answer || jsonb_build_object('questionId', foreign_id)))),
       (valid || '{"votes":99}'),
       (valid || '{"answers":null}'),
       (valid || '{"answers":[]}'),

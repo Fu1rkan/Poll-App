@@ -149,6 +149,15 @@ describe('SurveyService', () => {
     expect(request).toHaveBeenCalledTimes(1);
   });
 
+  it('classifies vote errors by SQLSTATE regardless of message text', () => {
+    const message = 'This survey has ended.';
+    expect(SurveyService.getVoteErrorState({ code: 'PS001' })).toBe('ended');
+    expect(SurveyService.getVoteErrorState({ code: 'PS002' })).toBe('rejected');
+    expect(SurveyService.getVoteErrorState({ code: '22023', message })).toBe('rejected');
+    expect(SurveyService.getVoteErrorState({ code: 'XX000', message })).toBe('uncertain');
+    expect(SurveyService.getVoteErrorState(new Error(message))).toBe('uncertain');
+  });
+
   it('posts the selected IDs once and requires confirmation for the same survey', async () => {
     const submission: SurveySubmission = {
       surveyId: survey.id,
