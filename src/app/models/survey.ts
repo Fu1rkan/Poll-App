@@ -6,6 +6,13 @@ export function isActive(survey: Survey, now: number): boolean {
   return survey.endDate === null || Date.parse(survey.endDate) > now;
 }
 
+export function getRemainingDays(endDate: string | null, now: number): number {
+  if (!endDate) return 0;
+
+  const millisecondsPerDay = 86_400_000;
+  return Math.max(0, Math.ceil((Date.parse(endDate) - now) / millisecondsPerDay));
+}
+
 export interface Survey {
   id: string;
   title: string;
