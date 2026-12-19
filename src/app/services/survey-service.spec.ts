@@ -93,22 +93,27 @@ describe('SurveyService', () => {
     );
     const status = channel.subscribe.mock.calls[0][0];
     const update = channel.on.mock.calls[0][2];
-    await status('SUBSCRIBED');
-    update({ new: question });
-    update({ new: { ...question, id: 'day' } });
+    expect(client.from).not.toHaveBeenCalled();
+    query.abortSignal.mockResolvedValueOnce({
+      data: [question, { ...question, id: 'day', submission_count: 8 }],
+    });
+    const firstSync = status('SUBSCRIBED');
     update({ new: { ...question, submission_count: 9 } });
     update({ new: { ...question, survey_id: 'other', id: 'foreign' } });
+    await firstSync;
+    expect(client.from).toHaveBeenCalledExactlyOnceWith('questions');
+    expect(query.eq).toHaveBeenCalledWith('survey_id', survey.id);
+    expect(live).toHaveBeenLastCalledWith(true);
     vi.advanceTimersByTime(100);
     expect(receive).toHaveBeenCalledTimes(1);
     expect(receive.mock.calls[0][0].size).toBe(2);
+    expect(receive.mock.calls[0][0].get('day').submissionCount).toBe(8);
     expect(receive.mock.calls[0][0].get(question.id).submissionCount).toBe(9);
-    expect(client.from).not.toHaveBeenCalled();
     await status('CHANNEL_ERROR');
     expect(live).toHaveBeenLastCalledWith(false);
     await status('SUBSCRIBED');
     expect(live).toHaveBeenLastCalledWith(true);
-    expect(client.from).toHaveBeenCalledExactlyOnceWith('questions');
-    expect(query.eq).toHaveBeenCalledWith('survey_id', survey.id);
+    expect(client.from).toHaveBeenCalledTimes(2);
     update({ new: question });
     vi.advanceTimersByTime(100);
     expect(receive.mock.calls[1][0].get(question.id).submissionCount).toBe(10);
@@ -122,7 +127,7 @@ describe('SurveyService', () => {
     vi.advanceTimersByTime(100);
     expect(receive).toHaveBeenCalledTimes(2);
     expect(client.removeChannel).toHaveBeenCalledExactlyOnceWith(channel);
-    expect(client.from).toHaveBeenCalledTimes(2);
+    expect(client.from).toHaveBeenCalledTimes(3);
   });
 
   it('times out a stalled publish request without retrying it', async ({ onTestFinished }) => {

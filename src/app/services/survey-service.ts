@@ -15,23 +15,43 @@ export class SurveyService {
     surveyId: string,
     onResults: (results: ReadonlyMap<string, Question>) => void,
     onLiveChange: (live: boolean) => void,
-    syncOnJoin = false,
+    // Kept for the existing caller. Every successful join now synchronizes.
+    _syncOnJoin?: boolean,
   ): () => void {
     const controller = new AbortController();
     const latest = new Map<string, Question>();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let needsSync = syncOnJoin;
-    let connection = 0;
+    let connectionVersion = 0;
 
-    const queue = (row: QuestionRow) => {
+    function flushResults() {
+      timer = undefined;
+      onResults(new Map(latest));
+    }
+
+    function queueQuestion(row: QuestionRow) {
       if (controller.signal.aborted || row.survey_id !== surveyId) return;
       const previous = latest.get(row.id);
       if (previous && previous.submissionCount >= row.submission_count) return;
+
       latest.set(row.id, mapQuestion(row));
-      timer ??= setTimeout(() => {
-        timer = undefined;
-        onResults(new Map(latest));
-      }, 80);
+      timer ??= setTimeout(flushResults, 80);
+    }
+
+    const synchronize = async (version: number) => {
+      const { data, error } = await this.client
+        .from('questions')
+        .select('*')
+        .eq('survey_id', surveyId)
+        .abortSignal(controller.signal);
+
+      if (controller.signal.aborted || version !== connectionVersion) return;
+      if (error || !data?.length) {
+        onLiveChange(false);
+        return;
+      }
+
+      data.forEach(queueQuestion);
+      onLiveChange(true);
     };
 
     // A previous channel can still be leaving when the same survey is reopened.
@@ -47,38 +67,26 @@ export class SurveyService {
           table: 'questions',
           filter: `survey_id=eq.${surveyId}`,
         },
-        ({ new: row }) => queue(row),
+        ({ new: row }) => queueQuestion(row),
       )
       .subscribe(async (status) => {
         if (controller.signal.aborted) return;
-        const current = ++connection;
-        if (status !== 'SUBSCRIBED') {
-          needsSync = true;
+        connectionVersion++;
+        if (status === 'SUBSCRIBED') {
+          await synchronize(connectionVersion);
+        } else {
           onLiveChange(false);
-          return;
         }
-        if (needsSync) {
-          const { data, error } = await this.client
-            .from('questions')
-            .select('*')
-            .eq('survey_id', surveyId)
-            .abortSignal(controller.signal);
-          if (controller.signal.aborted || current !== connection) return;
-          if (error || !data?.length) {
-            onLiveChange(false);
-            return;
-          }
-          data.forEach(queue);
-        }
-        needsSync = true;
-        onLiveChange(true);
       });
 
-    return () => {
+    const stopWatching = () => {
+      if (controller.signal.aborted) return;
       controller.abort();
       clearTimeout(timer);
       void this.client.removeChannel(channel);
     };
+
+    return stopWatching;
   }
 
   async submitSurvey(submission: SurveySubmission): Promise<Survey['id']> {
