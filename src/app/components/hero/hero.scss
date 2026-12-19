@@ -78,6 +78,62 @@ p {
   width: 18.5%;
 }
 
+@media (min-width: 1025px) and (hover: hover) and (pointer: fine) {
+  .artwork .bubble {
+    left: calc(76 / 426 * 100%);
+    top: calc(97 / 420 * 100%);
+    width: calc(105 / 426 * 100%);
+    height: calc(76 / 420 * 100%);
+  }
+
+  .artwork .check {
+    left: calc(277 / 426 * 100%);
+    top: calc(258 / 420 * 100%);
+    width: calc(80 / 426 * 100%);
+    height: calc(81 / 420 * 100%);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .bubble,
+    .check {
+      transform-origin: top left;
+      transition: transform 450ms ease-in-out;
+    }
+
+    .check {
+      transition-duration: 500ms;
+    }
+
+    .star {
+      transition: transform 300ms ease-in-out;
+    }
+
+    .question {
+      rotate: none;
+      transform: rotate(22deg);
+      transition: transform 380ms ease-in-out;
+    }
+
+    .illustration:hover {
+      .bubble {
+        transform: translate(calc(-62 / 105 * 100%), -50%) scale(calc(177 / 105), calc(115 / 76));
+      }
+
+      .check {
+        transform: translate(61.25%, calc(-3 / 81 * 100%)) scale(calc(94 / 80), calc(95 / 81));
+      }
+
+      .star {
+        transform: translate(-15%, 2.5%);
+      }
+
+      .question {
+        transform: translate(-12%, -2%);
+      }
+    }
+  }
+}
+
 @media (max-width: 768px) {
   :host {
     grid-template-columns: minmax(0, 1fr);
