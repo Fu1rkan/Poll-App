@@ -8,6 +8,18 @@ html:has(dialog:modal) {
   overflow: hidden;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: dialog-fade-in 200ms ease-out;
+  }
+}
+
+@keyframes dialog-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
 body {
   margin: 0;
   min-height: 100vh;

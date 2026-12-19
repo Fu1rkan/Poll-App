@@ -19,6 +19,16 @@ button {
   text-align: left;
   overflow-wrap: anywhere;
 
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--color-tertiary-button-hover);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: background-color 200ms ease;
+    }
+  }
+
   &:focus-visible {
     outline-offset: -4px;
   }

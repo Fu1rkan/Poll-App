@@ -16,6 +16,16 @@ button {
   font-size: 14px;
   text-align: left;
 
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--color-light-hover);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: background-color 200ms ease;
+    }
+  }
+
   &:focus-visible {
     outline-offset: -5px;
   }

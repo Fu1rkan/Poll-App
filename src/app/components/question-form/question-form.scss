@@ -36,8 +36,14 @@ fieldset {
     color: var(--color-white);
     border-color: var(--color-white);
 
-    &:not(:checked):not(:hover) {
+    &:not(:checked) {
       background-color: transparent;
+    }
+
+    @media (hover: hover) {
+      &:enabled:hover:not(:checked) {
+        background-color: var(--color-choice-hover);
+      }
     }
 
     &:checked {

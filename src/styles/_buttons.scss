@@ -38,10 +38,6 @@
   background-color: var(--color-secondary-orange);
   color: var(--color-dark-text);
   font-size: 18px;
-
-  &:enabled:hover {
-    background-color: var(--color-primary-orange);
-  }
 }
 
 .secondary-button,
@@ -52,10 +48,6 @@
 
 .secondary-button {
   background-color: var(--color-secondary-button-background);
-
-  &:enabled:hover {
-    background-color: var(--color-secondary-button-hover);
-  }
 }
 
 .tertiary-button {
@@ -75,7 +67,6 @@
     background: url('../../public/assets/icons/add-circle.svg') center / contain no-repeat;
   }
 
-  &:enabled:hover,
   &:enabled:active {
     background-color: var(--color-tertiary-button-hover);
   }
@@ -91,10 +82,6 @@
   border-radius: 6px;
   background-color: transparent;
   color: var(--color-white);
-
-  &:hover {
-    background-color: var(--color-tertiary-button-hover);
-  }
 }
 
 .filter-button {
@@ -104,15 +91,30 @@
   color: var(--color-primary-purple);
   font-weight: 400;
 
-  &:enabled:hover:not([aria-pressed='true']) {
-    background-color: var(--color-secondary-orange);
-  }
-
   &[aria-pressed='true'] {
     background-color: var(--color-primary-orange);
   }
 
   &:focus-visible {
     outline-offset: -2px;
+  }
+}
+
+@media (hover: hover) {
+  .primary-button:enabled:hover {
+    background-color: var(--color-primary-orange);
+  }
+
+  .secondary-button:enabled:hover {
+    background-color: var(--color-secondary-button-hover);
+  }
+
+  .tertiary-button:enabled:hover,
+  .clear-field:hover {
+    background-color: var(--color-tertiary-button-hover);
+  }
+
+  .filter-button:enabled:hover:not([aria-pressed='true']) {
+    background-color: var(--color-secondary-orange);
   }
 }

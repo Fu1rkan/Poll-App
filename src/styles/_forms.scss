@@ -58,9 +58,11 @@ input:is([type='checkbox'], [type='radio']) {
     cursor: pointer;
   }
 
-  &:enabled:hover:not(:checked) {
-    background-color: var(--color-choice-hover);
-    border-color: var(--color-card-background);
+  @media (hover: hover) {
+    &:enabled:hover:not(:checked) {
+      background-color: var(--color-choice-hover);
+      border-color: var(--color-card-background);
+    }
   }
 
   &:checked {
@@ -95,8 +97,10 @@ input[type='radio'] {
   border-radius: 3px;
   cursor: pointer;
 
-  &:hover:has(> input:enabled) {
-    background-color: var(--color-answer-hover);
+  @media (hover: hover) {
+    &:hover:has(> input:enabled) {
+      background-color: var(--color-answer-hover);
+    }
   }
 
   &:has(> input:disabled) {

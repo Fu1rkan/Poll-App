@@ -68,6 +68,10 @@ button {
 
   > div {
     background: var(--color-primary-orange);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transition: width 250ms ease-out;
+    }
   }
 }
 
