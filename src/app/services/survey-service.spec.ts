@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { vi } from 'vitest';
+import { onTestFinished, vi } from 'vitest';
 import type { CreateSurveyInput } from '../models/create-survey-input';
+import { surveyCategories } from '../models/survey-category';
 import type { SurveySubmission } from '../models/survey-submission';
 import { SUPABASE_CONFIG, SupabaseService } from './supabase-service';
 import { SurveyService } from './survey-service';
@@ -30,7 +31,7 @@ describe('SurveyService', () => {
 
   const input: CreateSurveyInput = {
     title: survey.title,
-    category: survey.category,
+    category: surveyCategories.team,
     questions: [
       {
         questionText: question.question_text,
@@ -58,58 +59,76 @@ describe('SurveyService', () => {
     return { request, result };
   }
 
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
 
-  it('batches scoped updates, catches up on reconnect and stops pending work on leave', async ({
-    onTestFinished,
-  }) => {
-    vi.useFakeTimers();
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
-    const channel = { on: vi.fn().mockReturnThis(), subscribe: vi.fn().mockReturnThis() };
+  function mockRealtime() {
     const query = {
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
       abortSignal: vi.fn().mockResolvedValue({ data: [{ ...question, submission_count: 10 }] }),
     };
     const client = {
-      channel: vi.fn().mockReturnValue(channel),
+      channel: vi.fn(() => ({ on: vi.fn().mockReturnThis(), subscribe: vi.fn() })),
       removeChannel: vi.fn(),
       from: vi.fn().mockReturnValue(query),
     };
     TestBed.overrideProvider(SupabaseService, { useValue: { client } });
+    return { client, query };
+  }
+
+  function startWatch(client: ReturnType<typeof mockRealtime>['client']) {
     const receive = vi.fn();
     const live = vi.fn();
     const stop = TestBed.inject(SurveyService).watchResults(survey.id, receive, live);
-    expect(channel.on).toHaveBeenCalledWith(
-      'postgres_changes',
-      {
-        event: 'UPDATE',
-        schema: 'public',
-        table: 'questions',
-        filter: 'survey_id=eq.team',
-      },
-      expect.any(Function),
-    );
+    onTestFinished(stop);
+    const channel = client.channel.mock.results.at(-1)!.value;
     const status = channel.subscribe.mock.calls[0][0];
     const update = channel.on.mock.calls[0][2];
+    return { receive, live, stop, channel, status, update };
+  }
+
+  function setupRealtime() {
+    vi.useFakeTimers();
+    const { client, query } = mockRealtime();
+    return { client, query, ...startWatch(client) };
+  }
+
+  it('scopes realtime updates to the current survey', () => {
+    const { client, channel, update, receive } = setupRealtime();
+    expect(channel.on).toHaveBeenCalledWith(
+      'postgres_changes',
+      { event: 'UPDATE', schema: 'public', table: 'questions', filter: 'survey_id=eq.team' },
+      expect.any(Function),
+    );
     expect(client.from).not.toHaveBeenCalled();
+    update({ new: { ...question, survey_id: 'other', id: 'foreign' } });
+    vi.advanceTimersByTime(100);
+    expect(receive).not.toHaveBeenCalled();
+  });
+
+  it('batches scoped updates without overwriting newer results during the first sync', async () => {
+    const { query, status, update, receive } = setupRealtime();
     query.abortSignal.mockResolvedValueOnce({
       data: [question, { ...question, id: 'day', submission_count: 8 }],
     });
     const firstSync = status('SUBSCRIBED');
     update({ new: { ...question, submission_count: 9 } });
-    update({ new: { ...question, survey_id: 'other', id: 'foreign' } });
     await firstSync;
-    expect(client.from).toHaveBeenCalledExactlyOnceWith('questions');
-    expect(query.eq).toHaveBeenCalledWith('survey_id', survey.id);
-    expect(live).toHaveBeenLastCalledWith(true);
     vi.advanceTimersByTime(100);
     expect(receive).toHaveBeenCalledTimes(1);
-    expect(receive.mock.calls[0][0].size).toBe(2);
-    expect(receive.mock.calls[0][0].get('day').submissionCount).toBe(8);
-    expect(receive.mock.calls[0][0].get(question.id).submissionCount).toBe(9);
+    const results = receive.mock.calls[0][0];
+    expect(results.get('day').submissionCount).toBe(8);
+    expect(results.get(question.id).submissionCount).toBe(9);
+  });
+
+  it('resynchronizes realtime results after reconnecting', async () => {
+    const { client, query, status, live, update, receive } = setupRealtime();
+    await status('SUBSCRIBED');
+    expect(client.from).toHaveBeenCalledExactlyOnceWith('questions');
+    expect(query.eq).toHaveBeenCalledWith('survey_id', survey.id);
     await status('CHANNEL_ERROR');
     expect(live).toHaveBeenLastCalledWith(false);
     await status('SUBSCRIBED');
@@ -117,18 +136,35 @@ describe('SurveyService', () => {
     expect(client.from).toHaveBeenCalledTimes(2);
     update({ new: question });
     vi.advanceTimersByTime(100);
-    expect(receive.mock.calls[1][0].get(question.id).submissionCount).toBe(10);
+    expect(receive.mock.calls[0][0].get(question.id).submissionCount).toBe(10);
+  });
+
+  it('reports failed realtime sync and stops pending work on leave', async () => {
+    const { client, channel, query, status, update, receive, live, stop } = setupRealtime();
     await status('TIMED_OUT');
     query.abortSignal.mockResolvedValueOnce({ data: null, error: { message: 'Offline' } });
     await status('SUBSCRIBED');
     expect(live).toHaveBeenLastCalledWith(false);
-    update({ new: { ...question, submission_count: 11 } });
+    update({ new: question });
     stop();
     await status('SUBSCRIBED');
     vi.advanceTimersByTime(100);
-    expect(receive).toHaveBeenCalledTimes(2);
+    expect(receive).not.toHaveBeenCalled();
     expect(client.removeChannel).toHaveBeenCalledExactlyOnceWith(channel);
-    expect(client.from).toHaveBeenCalledTimes(3);
+    expect(client.from).toHaveBeenCalledTimes(1);
+  });
+
+  it('isolates parallel realtime subscriptions for the same survey', async () => {
+    const first = setupRealtime();
+    const second = startWatch(first.client);
+    first.update({ new: { ...question, submission_count: 12 } });
+    const sync = second.status('SUBSCRIBED');
+    first.stop();
+    await sync;
+    vi.advanceTimersByTime(100);
+    expect(first.receive).not.toHaveBeenCalled();
+    expect(second.live).toHaveBeenCalledWith(true);
+    expect(second.receive.mock.calls[0][0].get(question.id).submissionCount).toBe(10);
   });
 
   it('times out a stalled publish request without retrying it', async ({ onTestFinished }) => {

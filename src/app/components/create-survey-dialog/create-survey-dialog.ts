@@ -85,26 +85,41 @@ export class CreateSurveyDialog implements AfterViewInit {
     try {
       surveyId = await this.surveyService.createSurvey(survey);
     } catch {
-      this.publishState.set('error');
-      afterNextRender(() => this.publishButton().nativeElement.focus(), {
-        injector: this.injector,
-      });
-      return;
+      return this.handlePublishError();
     }
 
     this.surveyCreated.emit(surveyId);
     this.dialog().nativeElement.close();
   }
 
+  private handlePublishError(): void {
+    this.publishState.set('error');
+    afterNextRender(() => this.publishButton().nativeElement.focus(), {
+      injector: this.injector,
+    });
+  }
+
   private prepareSurvey(): CreateSurveyInput | null {
-    this.form.controls.endDate.updateValueAndValidity();
+    const { title, category, description, endDate } = this.form.controls;
+    endDate.updateValueAndValidity();
     if (!this.form.valid) return null;
 
-    const data = this.form.getRawValue();
+    const questions = this.prepareQuestions();
+    if (!category.value || !questions) return null;
+    return {
+      title: title.value.trim(),
+      category: category.value,
+      description: description.value?.trim() || null,
+      endDate: endOfDay(endDate.value ?? '')?.toISOString() ?? null,
+      questions,
+    };
+  }
+
+  private prepareQuestions(): CreateSurveyInput['questions'] | null {
     const questions: CreateQuestionInput[] = [];
-    for (const question of data.questions) {
-      const options = question.options.map((text) => text.trim());
-      if (!hasValidAnswerCount(options)) return null;
+    for (const question of this.questions.getRawValue()) {
+      const options = this.prepareOptions(question.options);
+      if (!options) return null;
       questions.push({
         questionText: question.questionText.trim(),
         allowMultiple: question.allowMultiple,
@@ -113,14 +128,12 @@ export class CreateSurveyDialog implements AfterViewInit {
     }
 
     const [first, ...rest] = questions;
-    if (!first) return null;
-    return {
-      title: data.title.trim(),
-      category: data.category,
-      description: data.description?.trim() || null,
-      endDate: data.endDate ? endOfDay(data.endDate)!.toISOString() : null,
-      questions: [first, ...rest],
-    };
+    return first ? [first, ...rest] : null;
+  }
+
+  private prepareOptions(answers: string[]): CreateQuestionInput['options'] | null {
+    const options = answers.map((text) => text.trim());
+    return hasValidAnswerCount(options) ? options : null;
   }
 
   protected addQuestion(): void {

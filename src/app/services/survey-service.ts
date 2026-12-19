@@ -1,10 +1,21 @@
 import { inject, Injectable } from '@angular/core';
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import type { CreateSurveyInput } from '../models/create-survey-input';
 import type { QuestionRow, SurveyRow } from '../models/database';
 import type { Question } from '../models/question';
 import type { Survey, SurveySummary } from '../models/survey';
 import type { SurveySubmission } from '../models/survey-submission';
 import { SupabaseService } from './supabase-service';
+
+interface ResultWatch {
+  surveyId: string;
+  onResults: (results: ReadonlyMap<string, Question>) => void;
+  onLiveChange: (live: boolean) => void;
+  controller: AbortController;
+  latest: Map<string, Question>;
+  version: number;
+  timer?: ReturnType<typeof setTimeout>;
+}
 
 @Injectable({ providedIn: 'root' })
 export class SurveyService {
@@ -15,78 +26,70 @@ export class SurveyService {
     surveyId: string,
     onResults: (results: ReadonlyMap<string, Question>) => void,
     onLiveChange: (live: boolean) => void,
-    // Kept for the existing caller. Every successful join now synchronizes.
-    _syncOnJoin?: boolean,
   ): () => void {
-    const controller = new AbortController();
-    const latest = new Map<string, Question>();
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let connectionVersion = 0;
+    return this.subscribeToQuestions({
+      surveyId,
+      onResults,
+      onLiveChange,
+      controller: new AbortController(),
+      latest: new Map(),
+      version: 0,
+    });
+  }
 
-    function flushResults() {
-      timer = undefined;
-      onResults(new Map(latest));
-    }
-
-    function queueQuestion(row: QuestionRow) {
-      if (controller.signal.aborted || row.survey_id !== surveyId) return;
-      const previous = latest.get(row.id);
-      if (previous && previous.submissionCount >= row.submission_count) return;
-
-      latest.set(row.id, mapQuestion(row));
-      timer ??= setTimeout(flushResults, 80);
-    }
-
-    const synchronize = async (version: number) => {
-      const { data, error } = await this.client
-        .from('questions')
-        .select('*')
-        .eq('survey_id', surveyId)
-        .abortSignal(controller.signal);
-
-      if (controller.signal.aborted || version !== connectionVersion) return;
-      if (error || !data?.length) {
-        onLiveChange(false);
-        return;
-      }
-
-      data.forEach(queueQuestion);
-      onLiveChange(true);
-    };
-
-    // A previous channel can still be leaving when the same survey is reopened.
-    const channel = this.client
-      .channel(`survey:${surveyId}:${++this.channelNumber}`, {
-        config: { postgres_changes_options: { wait: true } },
-      })
+  private subscribeToQuestions(watch: ResultWatch): () => void {
+    const { surveyId } = watch;
+    const channel = this.client.channel(`survey:${surveyId}:${++this.channelNumber}`, {
+      config: { postgres_changes_options: { wait: true } },
+    });
+    channel
       .on<QuestionRow>(
         'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'questions',
-          filter: `survey_id=eq.${surveyId}`,
-        },
-        ({ new: row }) => queueQuestion(row),
+        { event: 'UPDATE', schema: 'public', table: 'questions', filter: `survey_id=eq.${surveyId}` },
+        ({ new: row }) => this.queueQuestion(watch, row),
       )
-      .subscribe(async (status) => {
-        if (controller.signal.aborted) return;
-        connectionVersion++;
-        if (status === 'SUBSCRIBED') {
-          await synchronize(connectionVersion);
-        } else {
-          onLiveChange(false);
-        }
-      });
+      .subscribe((status) => this.handleConnection(watch, status));
+    return () => this.stopWatching(watch, channel);
+  }
 
-    const stopWatching = () => {
-      if (controller.signal.aborted) return;
-      controller.abort();
-      clearTimeout(timer);
-      void this.client.removeChannel(channel);
-    };
+  private handleConnection(watch: ResultWatch, status: string): void | Promise<void> {
+    if (watch.controller.signal.aborted) return;
+    watch.version++;
+    if (status === 'SUBSCRIBED') return this.synchronize(watch, watch.version);
+    watch.onLiveChange(false);
+  }
 
-    return stopWatching;
+  private async synchronize(watch: ResultWatch, version: number): Promise<void> {
+    const { signal } = watch.controller;
+    const { data, error } = await this.client
+      .from('questions')
+      .select('*')
+      .eq('survey_id', watch.surveyId)
+      .abortSignal(signal);
+
+    if (signal.aborted || version !== watch.version) return;
+    if (error || !data?.length) return watch.onLiveChange(false);
+    data.forEach((row) => this.queueQuestion(watch, row));
+    watch.onLiveChange(true);
+  }
+
+  private queueQuestion(watch: ResultWatch, row: QuestionRow): void {
+    if (watch.controller.signal.aborted || row.survey_id !== watch.surveyId) return;
+    const previous = watch.latest.get(row.id);
+    if (previous && previous.submissionCount >= row.submission_count) return;
+
+    watch.latest.set(row.id, mapQuestion(row));
+    watch.timer ??= setTimeout(() => {
+      watch.timer = undefined;
+      watch.onResults(new Map(watch.latest));
+    }, 80);
+  }
+
+  private stopWatching(watch: ResultWatch, channel: RealtimeChannel): void {
+    if (watch.controller.signal.aborted) return;
+    watch.controller.abort();
+    clearTimeout(watch.timer);
+    void this.client.removeChannel(channel);
   }
 
   static getVoteErrorState(error: unknown): 'ended' | 'rejected' | 'uncertain' {

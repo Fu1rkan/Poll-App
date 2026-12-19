@@ -79,6 +79,7 @@ export class SurveyDetail {
 
     effect((onCleanup) => {
       const id = this.liveId();
+      this.liveRetry();
       this.live.set(null);
       if (id) onCleanup(this.watchResults(id));
     });
@@ -103,7 +104,6 @@ export class SurveyDetail {
       id,
       (results) => this.updates.set(results),
       (live) => this.live.set(live),
-      this.liveRetry() > 0,
     );
   }
 

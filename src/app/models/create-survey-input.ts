@@ -1,9 +1,10 @@
 import type { AnswerOptions } from './answer-option';
+import type { SurveyCategory } from './survey-category';
 
 export interface CreateSurveyInput {
   title: string;
   description?: string | null;
-  category: string;
+  category: SurveyCategory;
   endDate?: string | null;
   questions: readonly [CreateQuestionInput, ...CreateQuestionInput[]];
 }

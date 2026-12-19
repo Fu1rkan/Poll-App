@@ -39,22 +39,24 @@ export class Dropdown {
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly items = viewChildren<ElementRef<HTMLButtonElement>>('item');
 
-  protected toggle(startAtEnd = false): void {
+  protected toggle(): void {
     if (this.isOpen()) {
       this.close();
-      return;
+    } else {
+      this.open();
     }
+  }
 
+  private open(startAtEnd = false): void {
     this.isOpen.set(true);
-    afterNextRender(
-      () => {
-        const items = this.items();
-        const selected = this.options().indexOf(this.selectedValue() ?? '');
-        const fallback = startAtEnd ? items.length - 1 : 0;
-        items[selected < 0 ? fallback : selected]?.nativeElement.focus();
-      },
-      { injector: this.injector },
-    );
+    afterNextRender(() => this.focusInitialOption(startAtEnd), { injector: this.injector });
+  }
+
+  private focusInitialOption(startAtEnd: boolean): void {
+    const items = this.items();
+    const selected = this.options().indexOf(this.selectedValue() ?? '');
+    const fallback = startAtEnd ? items.length - 1 : 0;
+    items[selected < 0 ? fallback : selected]?.nativeElement.focus();
   }
 
   protected select(value: string): void {
@@ -71,26 +73,26 @@ export class Dropdown {
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    const { key } = event;
     if (!this.isOpen()) {
-      if (key === 'ArrowDown' || key === 'ArrowUp') {
-        event.preventDefault();
-        this.toggle(key === 'ArrowUp');
-      }
-      return;
-    }
-
-    if (key === 'Tab') {
+      this.openWithArrowKey(event);
+    } else if (event.key === 'Tab') {
       this.close(false);
-      return;
-    }
-    if (key === 'Escape') {
+    } else if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
       this.close();
-      return;
+    } else {
+      this.moveFocus(event);
     }
+  }
 
+  private openWithArrowKey(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    this.open(event.key === 'ArrowUp');
+  }
+
+  private moveFocus(event: KeyboardEvent): void {
     const items = this.items();
     const index = items.findIndex((item) => item.nativeElement === event.target);
     const destinations: Record<string, number> = {
@@ -99,9 +101,9 @@ export class Dropdown {
       Home: 0,
       End: items.length - 1,
     };
-    if (Object.hasOwn(destinations, key)) {
+    if (Object.hasOwn(destinations, event.key)) {
       event.preventDefault();
-      items[destinations[key]].nativeElement.focus();
+      items[destinations[event.key]].nativeElement.focus();
     }
   }
 

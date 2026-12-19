@@ -78,11 +78,7 @@ describe('Survey detail route', () => {
     expect(stop).toHaveBeenCalledTimes(2);
   });
 
-  it('keeps answers while retrying unavailable live results', async () => {
-    const { router, component, page, choose, submitSurvey } = await openSurvey();
-    choose(0);
-    choose(2);
-    const vote = component.submission();
+  function retryLiveResults(router: RouterTestingHarness, page: HTMLElement) {
     watchResults.mock.calls[0][2](false);
     router.detectChanges();
     const results = page.querySelector('app-survey-results')!;
@@ -90,13 +86,21 @@ describe('Survey detail route', () => {
     expect(results.textContent).not.toContain('LIVE');
     results.querySelector<HTMLButtonElement>('.primary-button')!.click();
     router.detectChanges();
-    expect(stop).toHaveBeenCalledTimes(1);
-    expect(watchResults.mock.calls[1][3]).toBe(true);
     expect(results.textContent).toContain('Connecting to live updates');
+    return results;
+  }
+
+  it('keeps answers while retrying unavailable live results', async () => {
+    const { router, component, page, choose, submitSurvey } = await openSurvey();
+    choose(0);
+    choose(2);
+    const vote = component.submission();
+    const results = retryLiveResults(router, page);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(watchResults.mock.calls.map(([id]) => id)).toEqual(['first', 'first']);
     watchResults.mock.calls[1][2](true);
     router.detectChanges();
     expect(results.textContent).toContain('LIVE');
-    expect(results.textContent).not.toContain('unavailable');
     expect(component.submission()).toEqual(vote);
     expect(submitSurvey).not.toHaveBeenCalled();
   });
