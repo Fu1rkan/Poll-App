@@ -13,6 +13,8 @@ import type { SelectedAnswer, SurveySubmission } from '../../models/survey-submi
 import { SurveyService } from '../../services/survey-service';
 import { hasValidAnswerCount } from '../../validators/survey-validators';
 
+const maxTimerDelay = 2_147_483_647;
+
 type VoteState = 'idle' | 'submitting' | 'submitted' | 'ended' | 'rejected' | 'uncertain';
 
 @Component({
@@ -34,31 +36,28 @@ export class SurveyDetail {
     params: this.id,
     loader: ({ params, abortSignal }) => this.surveyService.getSurveyById(params, abortSignal),
   });
-  protected readonly selections = linkedSignal({
-    source: this.id,
-    computation: () => new Map<string, Set<string>>(),
-  });
+  protected readonly currentSurvey = computed(() =>
+    this.survey.hasValue() ? this.survey.value() : null,
+  );
   protected readonly active = signal(false);
   protected readonly live = signal<boolean | null>(null);
   protected readonly liveRetry = linkedSignal({ source: this.id, computation: () => 0 });
-  private readonly liveId = computed(() =>
-    this.active() && this.survey.hasValue() ? this.survey.value()?.id : undefined,
-  );
+  private readonly liveId = computed(() => (this.active() ? this.currentSurvey()?.id : undefined));
   private readonly updates = linkedSignal({
     source: this.id,
     computation: (): ReadonlyMap<string, Question> => new Map(),
   });
   protected readonly resultQuestions = computed<Survey['questions'] | null>(() => {
-    const survey = this.survey.hasValue() ? this.survey.value() : null;
+    const survey = this.currentSurvey();
     if (!survey) return null;
 
-    // A refresh after submitting and a Realtime batch can arrive in either order.
     const [first, ...rest] = survey.questions;
-    const latest = (question: Question) => {
-      const update = this.updates().get(question.id);
-      return update && update.submissionCount > question.submissionCount ? update : question;
-    };
-    return [latest(first), ...rest.map(latest)];
+    return [this.latestQuestion(first), ...rest.map((question) => this.latestQuestion(question))];
+  });
+
+  protected readonly selections = linkedSignal({
+    source: this.id,
+    computation: () => new Map<string, Set<string>>(),
   });
   protected readonly voteState = linkedSignal({
     source: this.id,
@@ -67,95 +66,119 @@ export class SurveyDetail {
   protected readonly locked = computed(
     () => !this.active() || this.survey.isLoading() || this.voteState() === 'submitting',
   );
-
-  readonly submission = computed<SurveySubmission | null>(() => {
-    const survey = this.survey.hasValue() ? this.survey.value() : null;
-    if (!survey || this.locked()) return null;
-
-    const answers: SelectedAnswer[] = [];
-    for (const question of survey.questions) {
-      const ids = [...(this.selections().get(question.id) ?? [])];
-      if (ids.length === 1) {
-        answers.push({ questionId: question.id, selectedOptionIds: [ids[0]] });
-      } else if (question.allowMultiple && hasValidAnswerCount(ids)) {
-        answers.push({ questionId: question.id, selectedOptionIds: ids });
-      } else {
-        return null;
-      }
-    }
-
-    const [first, ...rest] = answers;
-    return first ? { surveyId: survey.id, answers: [first, ...rest] } : null;
+  readonly submission = computed(() => {
+    const survey = this.currentSurvey();
+    return survey && !this.locked() ? this.buildSubmission(survey) : null;
   });
 
   constructor() {
     effect((onCleanup) => {
-      const id = this.liveId();
-      this.live.set(null);
-      if (id) {
-        onCleanup(
-          this.surveyService.watchResults(
-            id,
-            (results) => this.updates.set(results),
-            (live) => this.live.set(live),
-            this.liveRetry() > 0,
-          ),
-        );
-      }
+      const survey = this.currentSurvey();
+      onCleanup(this.watchDeadline(survey));
     });
 
     effect((onCleanup) => {
-      const survey = this.survey.hasValue() ? this.survey.value() : null;
-      let timer: ReturnType<typeof setTimeout>;
-      const updateStatus = () => {
-        const now = Date.now();
-        const active = !!survey && isActive(survey, now);
-        this.active.set(active);
-        if (active && survey?.endDate) {
-          const remaining = Date.parse(survey.endDate) - now;
-          timer = setTimeout(updateStatus, Math.min(remaining, 2_147_483_647));
-        }
-      };
-      updateStatus();
-      onCleanup(() => clearTimeout(timer));
+      const id = this.liveId();
+      this.live.set(null);
+      if (id) onCleanup(this.watchResults(id));
     });
   }
 
-  protected selectAnswer(question: Question, optionId: string, checked: boolean): void {
-    const survey = this.survey.value();
-    if (this.locked() || !survey || !isActive(survey, Date.now())) return;
+  private watchDeadline(survey: Survey | null): () => void {
+    let timer: ReturnType<typeof setTimeout>;
+    const refreshStatus = () => {
+      const now = Date.now();
+      const active = !!survey && isActive(survey, now);
+      this.active.set(active);
+      if (!active || !survey.endDate) return;
+      const remaining = Date.parse(survey.endDate) - now;
+      timer = setTimeout(refreshStatus, Math.min(remaining, maxTimerDelay));
+    };
+    refreshStatus();
+    return () => clearTimeout(timer);
+  }
 
+  private watchResults(id: string): () => void {
+    return this.surveyService.watchResults(
+      id,
+      (results) => this.updates.set(results),
+      (live) => this.live.set(live),
+      this.liveRetry() > 0,
+    );
+  }
+
+  private latestQuestion(question: Question): Question {
+    const update = this.updates().get(question.id);
+    return update && update.submissionCount > question.submissionCount ? update : question;
+  }
+
+  private getSurveyForVoting(): Survey | null {
+    const survey = this.currentSurvey();
+    if (!survey || this.locked()) return null;
+    return isActive(survey, Date.now()) ? survey : null;
+  }
+
+  protected selectAnswer(question: Question, optionId: string, checked: boolean): void {
+    if (!this.getSurveyForVoting()) return;
+
+    const selected = new Set(this.selections().get(question.id));
+    if (!question.allowMultiple) selected.clear();
+    if (checked) selected.add(optionId);
+    else selected.delete(optionId);
+
+    this.selections.update((current) => new Map(current).set(question.id, selected));
     this.voteState.set('idle');
-    const ids = new Set(question.allowMultiple ? this.selections().get(question.id) : []);
-    if (checked) ids.add(optionId);
-    else ids.delete(optionId);
-    this.selections.update((current) => new Map(current).set(question.id, ids));
+  }
+
+  private selectedAnswer(question: Question): SelectedAnswer | null {
+    const questionId = question.id;
+    const ids = Array.from(this.selections().get(questionId) ?? []);
+    if (ids.length === 1) return { questionId, selectedOptionIds: [ids[0]] };
+    if (!question.allowMultiple || !hasValidAnswerCount(ids)) return null;
+    return { questionId, selectedOptionIds: ids };
+  }
+
+  private buildSubmission(survey: Survey): SurveySubmission | null {
+    const answers: SelectedAnswer[] = [];
+    for (const question of survey.questions) {
+      const answer = this.selectedAnswer(question);
+      if (!answer) return null;
+      answers.push(answer);
+    }
+
+    const [first, ...rest] = answers;
+    return first ? { surveyId: survey.id, answers: [first, ...rest] } : null;
   }
 
   protected async submitVote(): Promise<void> {
+    const survey = this.getSurveyForVoting();
     const submission = this.submission();
-    const survey = this.survey.value();
-    if (!submission || !survey || !isActive(survey, Date.now())) return;
+    if (!survey || !submission) return;
 
     this.voteState.set('submitting');
     try {
       await this.surveyService.submitSurvey(submission);
     } catch (error) {
-      if (!this.survey.hasValue() || this.survey.value() !== survey) return;
-      if (error instanceof Error && 'code' in error && error.code === '22023') {
-        if (error.message === 'This survey has ended.') {
-          this.active.set(false);
-          this.voteState.set('ended');
-        } else {
-          this.voteState.set('rejected');
-        }
-      } else {
-        this.voteState.set('uncertain');
-      }
+      if (this.currentSurvey() === survey) this.handleVoteError(error);
       return;
     }
+    if (this.currentSurvey() === survey) this.finishVote();
+  }
 
-    if (!this.survey.hasValue() || this.survey.value() !== survey) return;
+  private handleVoteError(error: unknown): void {
+    if (!(error instanceof Error) || !('code' in error) || error.code !== '22023') {
+      this.voteState.set('uncertain');
+      return;
+    }
+    if (error.message === 'This survey has ended.') {
+      this.active.set(false);
+      this.voteState.set('ended');
+      return;
+    }
+    this.voteState.set('rejected');
+  }
+
+  private finishVote(): void {
     this.selections.set(new Map());
     this.voteState.set('submitted');
     this.survey.reload();

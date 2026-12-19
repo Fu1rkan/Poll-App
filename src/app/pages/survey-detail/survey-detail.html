@@ -19,7 +19,7 @@
       <p role="alert">We couldn't load the survey. Please check your connection and try again.</p>
     }
     <button type="button" class="primary-button" (click)="survey.reload()">Try again</button>
-  } @else if (survey.value(); as details) {
+  } @else if (currentSurvey(); as details) {
     <article aria-labelledby="survey-title">
       <div class="status">
         <span class="badge">{{ active() ? 'Published' : 'Ended' }}</span>
@@ -120,7 +120,7 @@
   } @else {
     <p role="status">Survey not found.</p>
   }
-  @if (!survey.hasValue() || !survey.value()) {
+  @if (!currentSurvey()) {
     <a class="back" routerLink="/">Back to home</a>
   }
 </main>
