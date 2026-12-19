@@ -6,6 +6,7 @@ import { SUPABASE_CONFIG, SupabaseService } from './supabase-service';
 import { SurveyService } from './survey-service';
 
 describe('SurveyService', () => {
+  const detailId = 'a4d5adbf-5a9c-438c-be49-a060089ae92e';
   const survey = {
     id: 'team',
     title: 'Plan our team day',
@@ -219,35 +220,31 @@ describe('SurveyService', () => {
     await expect(service.createSurvey(input)).rejects.toThrow('ID is missing');
   });
 
-  it('reads both tables in one request and maps the questions in position order', async () => {
-    const first = { ...question, id: 'day', question_text: 'Which day works?', position: 0 };
-    const { request, result } = load(Response.json([{ ...survey, questions: [question, first] }]));
-    const [mapped] = await result;
-
+  it('requests only the four survey summary fields for the home page', async () => {
+    const { id, title, category } = survey;
+    const endDate = '2027-01-15T12:00:00Z';
+    const { request, result } = load(Response.json([{ id, title, category, end_date: endDate }]));
+    expect(await result).toEqual([{ id, title, category, endDate }]);
     expect(request).toHaveBeenCalledTimes(1);
+
     const [url, options] = request.mock.calls[0];
+    const query = new URL(String(url));
     expect(options?.method).toBe('GET');
-    expect(new URL(String(url)).pathname).toBe('/rest/v1/surveys');
-    expect(new URL(String(url)).searchParams.get('select')).toContain('questions(');
-    expect(mapped).toEqual({
-      id: survey.id,
-      title: survey.title,
-      description: null,
-      category: survey.category,
-      createdAt: survey.created_at,
-      endDate: null,
-      questions: [
-        expect.objectContaining({ id: first.id, questionText: first.question_text, position: 0 }),
-        {
-          id: question.id,
-          surveyId: survey.id,
-          questionText: question.question_text,
-          options: question.options,
-          allowMultiple: true,
-          position: 1,
-          submissionCount: 7,
-        },
-      ],
+    expect(query.pathname).toBe('/rest/v1/surveys');
+    expect(query.searchParams.get('select')).toBe('id,title,category,end_date');
+  });
+
+  it('maps full survey and question fields for the detail page', async () => {
+    const row = { ...survey, id: detailId, questions: [{ ...question, survey_id: detailId }] };
+    const { service } = mockRequest(Response.json([row]));
+    const result = await service.getSurveyById(detailId, new AbortController().signal);
+    expect(result?.description).toBeNull();
+    expect(result?.createdAt).toBe(survey.created_at);
+    expect(result?.questions[0]).toMatchObject({
+      surveyId: detailId,
+      questionText: question.question_text,
+      allowMultiple: true,
+      submissionCount: 7,
     });
   });
 
@@ -256,7 +253,8 @@ describe('SurveyService', () => {
   });
 
   it('rejects surveys without questions instead of returning an invalid model', async () => {
-    const { result } = load(Response.json([{ ...survey, questions: [] }]));
+    const { service } = mockRequest(Response.json([{ ...survey, id: detailId, questions: [] }]));
+    const result = service.getSurveyById(detailId, new AbortController().signal);
     await expect(result).rejects.toThrow('at least one question');
   });
 

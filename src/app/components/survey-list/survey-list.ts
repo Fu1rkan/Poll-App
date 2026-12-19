@@ -1,5 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
-import type { Survey, SurveyStatus } from '../../models/survey';
+import type { SurveyStatus, SurveySummary } from '../../models/survey';
 import type { SurveyCategory } from '../../models/survey-category';
 import { SurveyCard } from '../survey-card/survey-card';
 
@@ -10,7 +10,7 @@ import { SurveyCard } from '../survey-card/survey-card';
   templateUrl: './survey-list.html',
 })
 export class SurveyList {
-  readonly surveys = input.required<readonly Survey[]>();
+  readonly surveys = input.required<readonly SurveySummary[]>();
   readonly status = input<SurveyStatus>('active');
   readonly category = input<SurveyCategory | null>(null);
   readonly now = input(Date.now());

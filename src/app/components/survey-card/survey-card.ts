@@ -1,5 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
-import { getRemainingDays, type Survey } from '../../models/survey';
+import { getRemainingDays, type SurveySummary } from '../../models/survey';
 
 @Component({
   selector: 'app-survey-card',
@@ -7,7 +7,7 @@ import { getRemainingDays, type Survey } from '../../models/survey';
   templateUrl: './survey-card.html',
 })
 export class SurveyCard {
-  readonly survey = input.required<Survey>();
+  readonly survey = input.required<SurveySummary>();
   readonly now = input(Date.now());
   readonly surveySelected = output<string>();
 

@@ -1,8 +1,9 @@
 import type { Question } from './question';
 
 export type SurveyStatus = 'active' | 'past';
+export type SurveySummary = Pick<Survey, 'id' | 'title' | 'category' | 'endDate'>;
 
-export function isActive(survey: Survey, now: number): boolean {
+export function isActive(survey: SurveySummary, now: number): boolean {
   return survey.endDate === null || Date.parse(survey.endDate) > now;
 }
 

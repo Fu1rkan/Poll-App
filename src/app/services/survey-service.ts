@@ -2,7 +2,7 @@ import { inject, Injectable } from '@angular/core';
 import type { CreateSurveyInput } from '../models/create-survey-input';
 import type { QuestionRow, SurveyRow } from '../models/database';
 import type { Question } from '../models/question';
-import type { Survey } from '../models/survey';
+import type { Survey, SurveySummary } from '../models/survey';
 import type { SurveySubmission } from '../models/survey-submission';
 import { SupabaseService } from './supabase-service';
 
@@ -113,14 +113,14 @@ export class SurveyService {
     return data;
   }
 
-  async getSurveys(abortSignal: AbortSignal): Promise<Survey[]> {
+  async getSurveys(abortSignal: AbortSignal): Promise<SurveySummary[]> {
     const { data } = await this.client
       .from('surveys')
-      .select('*, questions(*)')
+      .select('id, title, category, end_date')
       .abortSignal(abortSignal)
       .throwOnError();
 
-    return data.map(mapSurvey);
+    return data.map(mapSurveySummary);
   }
 
   async getSurveyById(id: string, abortSignal: AbortSignal): Promise<Survey | null> {
@@ -150,22 +150,27 @@ function mapQuestion(question: QuestionRow): Question {
   };
 }
 
+function mapSurveySummary(
+  survey: Pick<SurveyRow, 'id' | 'title' | 'category' | 'end_date'>,
+): SurveySummary {
+  return {
+    id: survey.id,
+    title: survey.title,
+    category: survey.category,
+    endDate: survey.end_date,
+  };
+}
+
 function mapSurvey(survey: SurveyRow & { questions: QuestionRow[] }): Survey {
   const [first, ...rest] = survey.questions
     .map(mapQuestion)
     .sort((a, b) => a.position - b.position);
-
-  if (!first) {
-    throw new Error('A survey must have at least one question.');
-  }
+  if (!first) throw new Error('A survey must have at least one question.');
 
   return {
-    id: survey.id,
-    title: survey.title,
+    ...mapSurveySummary(survey),
     description: survey.description,
-    category: survey.category,
     createdAt: survey.created_at,
-    endDate: survey.end_date,
     questions: [first, ...rest],
   };
 }

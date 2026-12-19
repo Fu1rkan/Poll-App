@@ -9,7 +9,7 @@ import { Hero } from '../../components/hero/hero';
 import { HighlightCard } from '../../components/highlight-card/highlight-card';
 import { SurveyFilter } from '../../components/survey-filter/survey-filter';
 import { SurveyList } from '../../components/survey-list/survey-list';
-import { isActive, type Survey, type SurveyStatus } from '../../models/survey';
+import { isActive, type SurveyStatus, type SurveySummary } from '../../models/survey';
 import type { SurveyCategory } from '../../models/survey-category';
 import { SurveyService } from '../../services/survey-service';
 
@@ -31,7 +31,7 @@ export class Home {
   private readonly surveyService = inject(SurveyService);
   private readonly router = inject(Router);
   protected readonly creatingSurvey = signal(false);
-  protected readonly createdSurveyId = signal<Survey['id'] | null>(null);
+  protected readonly createdSurveyId = signal<SurveySummary['id'] | null>(null);
   protected readonly surveys = resource({
     loader: ({ abortSignal }) => this.surveyService.getSurveys(abortSignal),
     defaultValue: [],
@@ -61,15 +61,18 @@ export class Home {
     getEndingSoonSurveys(this.surveys.value(), this.now()),
   );
 
-  protected openSurvey(id: Survey['id']): void {
+  protected openSurvey(id: SurveySummary['id']): void {
     void this.router.navigate(['/survey', id]);
   }
 }
 
-export function getEndingSoonSurveys(surveys: readonly Survey[], now: number): Survey[] {
+export function getEndingSoonSurveys(
+  surveys: readonly SurveySummary[],
+  now: number,
+): SurveySummary[] {
   return surveys
     .filter(
-      (survey): survey is Survey & { endDate: string } =>
+      (survey): survey is SurveySummary & { endDate: string } =>
         survey.endDate !== null && isActive(survey, now),
     )
     .sort((a, b) => Date.parse(a.endDate) - Date.parse(b.endDate))
