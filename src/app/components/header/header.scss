@@ -24,7 +24,12 @@ img {
 
 @media (max-width: 600px) {
   header {
-    height: 50px;
+    height: var(--mobile-header-height, 50px);
     margin-top: 48px;
+  }
+
+  img {
+    width: 119px;
+    object-position: left;
   }
 }

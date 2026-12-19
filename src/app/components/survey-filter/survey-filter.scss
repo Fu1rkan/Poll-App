@@ -17,5 +17,11 @@
 @media (max-width: 768px) {
   :host {
     flex-direction: column;
+    gap: 48px;
+  }
+
+  .status-filters {
+    gap: 16px;
+    min-height: 0;
   }
 }

@@ -51,3 +51,14 @@ time {
   background-color: var(--color-secondary-orange);
   font-weight: 500;
 }
+
+@media (max-width: 768px) {
+  button {
+    height: 233px;
+    padding-block: 24px;
+  }
+
+  .category {
+    max-width: 90%;
+  }
+}
