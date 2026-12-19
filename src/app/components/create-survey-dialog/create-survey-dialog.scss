@@ -152,12 +152,54 @@ footer {
   }
 }
 
-@media (max-width: 480px) {
+@media (max-width: 768px) {
+  dialog {
+    width: 100%;
+    padding: 40px 17.5px;
+    border-radius: 5px 100px 5px 5px;
+  }
+
   header {
     align-items: flex-start;
+
+    .secondary-button {
+      flex: 0 0 39px;
+      height: 32px;
+      margin-right: 10px;
+      padding: 0;
+    }
+  }
+
+  .draft {
+    font-size: 16px;
+  }
+
+  h2 {
+    margin-top: 16px;
+    color: var(--color-survey-title);
+    font-size: 56px;
+    line-height: 42px;
   }
 
   .cancel-label {
     display: none;
+  }
+
+  .form-area {
+    margin-block: 32px 48px;
+    padding: 40px 10px;
+    border-radius: 5px 80px 5px 5px;
+    background-color: #8e709929;
+  }
+
+  footer {
+    justify-content: center;
+
+    .primary-button::after {
+      content: '';
+      width: 18px;
+      height: 16px;
+      background: url('../../../../public/assets/icons/checkmark.svg') center / contain no-repeat;
+    }
   }
 }
