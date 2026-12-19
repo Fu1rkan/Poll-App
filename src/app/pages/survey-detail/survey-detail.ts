@@ -39,6 +39,8 @@ export class SurveyDetail {
     computation: () => new Map<string, Set<string>>(),
   });
   protected readonly active = signal(false);
+  protected readonly live = signal<boolean | null>(null);
+  protected readonly liveRetry = linkedSignal({ source: this.id, computation: () => 0 });
   private readonly liveId = computed(() =>
     this.active() && this.survey.hasValue() ? this.survey.value()?.id : undefined,
   );
@@ -89,8 +91,16 @@ export class SurveyDetail {
   constructor() {
     effect((onCleanup) => {
       const id = this.liveId();
+      this.live.set(null);
       if (id) {
-        onCleanup(this.surveyService.watchResults(id, (results) => this.updates.set(results)));
+        onCleanup(
+          this.surveyService.watchResults(
+            id,
+            (results) => this.updates.set(results),
+            (live) => this.live.set(live),
+            this.liveRetry() > 0,
+          ),
+        );
       }
     });
 

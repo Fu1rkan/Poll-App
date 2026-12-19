@@ -1,4 +1,4 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { Component, computed, input, output, signal } from '@angular/core';
 import type { Survey } from '../../models/survey';
 
 @Component({
@@ -9,6 +9,8 @@ import type { Survey } from '../../models/survey';
 export class SurveyResults {
   readonly questions = input.required<Survey['questions']>();
   readonly active = input.required<boolean>();
+  readonly live = input.required<boolean | null>();
+  readonly retry = output<void>();
   protected readonly expanded = signal(false);
   protected readonly letters = 'ABCDEF';
   protected readonly hasAnswers = computed(() =>

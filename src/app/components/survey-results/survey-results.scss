@@ -4,7 +4,7 @@
   color: var(--color-primary-purple);
 }
 
-button {
+:host > button {
   display: none;
 }
 
@@ -14,7 +14,9 @@ section {
 }
 
 #results-title {
-  font: 400 32px 'Nerko One', sans-serif;
+  font:
+    400 32px 'Nerko One',
+    sans-serif;
   color: var(--color-dark-text);
 
   span {
@@ -32,9 +34,15 @@ h3 {
   text-align: center;
 }
 
+.primary-button {
+  margin-top: 12px;
+}
+
 h3,
-button {
-  font: 700 18px 'Mulish', sans-serif;
+:host > button {
+  font:
+    700 18px 'Mulish',
+    sans-serif;
 }
 
 .question {
@@ -80,7 +88,7 @@ button {
     margin-top: 40px;
   }
 
-  button {
+  :host > button {
     display: flex;
     align-items: center;
     gap: 4px;

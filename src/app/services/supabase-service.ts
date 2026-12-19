@@ -19,6 +19,7 @@ export class SupabaseService {
     }
 
     this.client = createClient<Database>(supabaseUrl, supabasePublishableKey, {
+      db: { timeout: 30_000 },
       auth: {
         autoRefreshToken: false,
         persistSession: false,

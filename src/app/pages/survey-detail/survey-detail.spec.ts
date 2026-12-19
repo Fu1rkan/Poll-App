@@ -78,6 +78,29 @@ describe('Survey detail route', () => {
     expect(stop).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps answers while retrying unavailable live results', async () => {
+    const { router, component, page, choose, submitSurvey } = await openSurvey();
+    choose(0);
+    choose(2);
+    const vote = component.submission();
+    watchResults.mock.calls[0][2](false);
+    router.detectChanges();
+    const results = page.querySelector('app-survey-results')!;
+    expect(results.textContent).toContain('Live updates are unavailable');
+    expect(results.textContent).not.toContain('LIVE');
+    results.querySelector<HTMLButtonElement>('.primary-button')!.click();
+    router.detectChanges();
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(watchResults.mock.calls[1][3]).toBe(true);
+    expect(results.textContent).toContain('Connecting to live updates');
+    watchResults.mock.calls[1][2](true);
+    router.detectChanges();
+    expect(results.textContent).toContain('LIVE');
+    expect(results.textContent).not.toContain('unavailable');
+    expect(component.submission()).toEqual(vote);
+    expect(submitSurvey).not.toHaveBeenCalled();
+  });
+
   it('locks while submitting, reloads on confirmation and allows another independent vote', async () => {
     const { router, page, complete, choose, submitSurvey, getSurveyById, component } =
       await openSurvey();
@@ -230,6 +253,7 @@ describe('Survey detail route', () => {
     await router.fixture.whenStable();
     const page = router.routeNativeElement!;
     expect(page.querySelector('time')?.textContent).toBe('Ended on 04.07.2020');
+    expect(page.textContent).toContain('This survey ended without any responses.');
     expect(watchResults).not.toHaveBeenCalled();
     expect(page.textContent).toContain('Category: ' + survey.category);
     expect(page.textContent).toContain('Choose your favourite activities.');
@@ -241,6 +265,7 @@ describe('Survey detail route', () => {
     await router.navigateByUrl('/survey/second');
     await router.fixture.whenStable();
     expect(page.textContent).toContain('No end date');
+    expect(page.textContent).toContain('There are no answers yet.');
     expect(page.querySelector('.description')).toBeNull();
     expect(page.querySelectorAll('h2')).toHaveLength(1);
   });

@@ -79,7 +79,8 @@ describe('SurveyService', () => {
     };
     TestBed.overrideProvider(SupabaseService, { useValue: { client } });
     const receive = vi.fn();
-    const stop = TestBed.inject(SurveyService).watchResults(survey.id, receive);
+    const live = vi.fn();
+    const stop = TestBed.inject(SurveyService).watchResults(survey.id, receive, live);
     expect(channel.on).toHaveBeenCalledWith(
       'postgres_changes',
       {
@@ -103,19 +104,43 @@ describe('SurveyService', () => {
     expect(receive.mock.calls[0][0].get(question.id).submissionCount).toBe(9);
     expect(client.from).not.toHaveBeenCalled();
     await status('CHANNEL_ERROR');
+    expect(live).toHaveBeenLastCalledWith(false);
     await status('SUBSCRIBED');
+    expect(live).toHaveBeenLastCalledWith(true);
     expect(client.from).toHaveBeenCalledExactlyOnceWith('questions');
     expect(query.eq).toHaveBeenCalledWith('survey_id', survey.id);
     update({ new: question });
     vi.advanceTimersByTime(100);
     expect(receive.mock.calls[1][0].get(question.id).submissionCount).toBe(10);
+    await status('TIMED_OUT');
+    query.abortSignal.mockResolvedValueOnce({ data: null, error: { message: 'Offline' } });
+    await status('SUBSCRIBED');
+    expect(live).toHaveBeenLastCalledWith(false);
     update({ new: { ...question, submission_count: 11 } });
     stop();
     await status('SUBSCRIBED');
     vi.advanceTimersByTime(100);
     expect(receive).toHaveBeenCalledTimes(2);
     expect(client.removeChannel).toHaveBeenCalledExactlyOnceWith(channel);
-    expect(client.from).toHaveBeenCalledTimes(1);
+    expect(client.from).toHaveBeenCalledTimes(2);
+  });
+
+  it('times out a stalled publish request without retrying it', async ({ onTestFinished }) => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { request, service } = mockRequest(Response.json(null));
+    request.mockImplementationOnce(
+      (_, options) =>
+        new Promise((_, reject) => {
+          options?.signal?.addEventListener('abort', () => reject(new Error('Timed out')));
+        }),
+    );
+    const result = expect(service.createSurvey(input)).rejects.toThrow();
+    await vi.advanceTimersByTimeAsync(30_000);
+    await result;
+    expect(request).toHaveBeenCalledTimes(1);
   });
 
   it('posts the selected IDs once and requires confirmation for the same survey', async () => {

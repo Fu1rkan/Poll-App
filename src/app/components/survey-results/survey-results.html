@@ -9,10 +9,18 @@
 <section id="survey-results" aria-labelledby="results-title">
   <div id="results-title" role="heading" aria-level="2">
     Survey results
-    @if (active()) {
+    @if (active() && live()) {
       <span>LIVE</span>
     }
   </div>
+  @if (active() && live() === null) {
+    <p role="status">Connecting to live updates…</p>
+  } @else if (active() && !live()) {
+    <div role="status">
+      <p>Live updates are unavailable. Results may be out of date.</p>
+      <button type="button" class="primary-button" (click)="retry.emit()">Try again</button>
+    </div>
+  }
   @if (hasAnswers()) {
     @for (question of questions(); track question.id) {
       <div class="question">
@@ -29,8 +37,10 @@
         }
       </div>
     }
-  } @else {
+  } @else if (active()) {
     <p>Results will be shown here after participants complete the survey.</p>
     <p class="empty">There are no answers yet.</p>
+  } @else {
+    <p class="empty">This survey ended without any responses.</p>
   }
 </section>

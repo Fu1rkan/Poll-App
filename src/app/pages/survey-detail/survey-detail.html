@@ -110,7 +110,12 @@
       }
     </article>
     @if (resultQuestions(); as questions) {
-      <app-survey-results [questions]="questions" [active]="active()" />
+      <app-survey-results
+        [questions]="questions"
+        [active]="active()"
+        [live]="live()"
+        (retry)="liveRetry.set(liveRetry() + 1)"
+      />
     }
   } @else {
     <p role="status">Survey not found.</p>

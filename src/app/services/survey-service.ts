@@ -14,11 +14,14 @@ export class SurveyService {
   watchResults(
     surveyId: string,
     onResults: (results: ReadonlyMap<string, Question>) => void,
+    onLiveChange: (live: boolean) => void,
+    syncOnJoin = false,
   ): () => void {
     const controller = new AbortController();
     const latest = new Map<string, Question>();
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let connected = false;
+    let needsSync = syncOnJoin;
+    let connection = 0;
 
     const queue = (row: QuestionRow) => {
       if (controller.signal.aborted || row.survey_id !== surveyId) return;
@@ -47,16 +50,28 @@ export class SurveyService {
         ({ new: row }) => queue(row),
       )
       .subscribe(async (status) => {
-        if (status !== 'SUBSCRIBED' || controller.signal.aborted) return;
-        if (connected) {
-          const { data } = await this.client
+        if (controller.signal.aborted) return;
+        const current = ++connection;
+        if (status !== 'SUBSCRIBED') {
+          needsSync = true;
+          onLiveChange(false);
+          return;
+        }
+        if (needsSync) {
+          const { data, error } = await this.client
             .from('questions')
             .select('*')
             .eq('survey_id', surveyId)
             .abortSignal(controller.signal);
-          data?.forEach(queue);
+          if (controller.signal.aborted || current !== connection) return;
+          if (error || !data?.length) {
+            onLiveChange(false);
+            return;
+          }
+          data.forEach(queue);
         }
-        connected = true;
+        needsSync = true;
+        onLiveChange(true);
       });
 
     return () => {
