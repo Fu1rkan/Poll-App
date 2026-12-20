@@ -1,21 +1,47 @@
 # Poll App
 
-## Lokale Einrichtung
+Poll App is a responsive survey app built as part of the Developer Akademie training program. Anyone can create surveys and vote without signing in.
 
-Verwende eine Node.js-Version aus `engines` in der `package.json`. Getestet mit Node.js 22.24.0 und npm 10.9.2.
+## Features
 
-1. Installiere die Abhängigkeiten mit `npm ci`.
-2. Kopiere `src/environments/environment.example.ts` nach `src/environments/environment.ts`.
-3. Öffne im Supabase-Projekt **Connect**. Trage die Project URL als `supabaseUrl` und den Publishable Key als `supabasePublishableKey` in die Kopie ein.
-4. Prüfe den Lesezugriff mit `npm run check:supabase`. Der Test fragt pro Tabelle höchstens eine ID ab. Leere Tabellen sind gültig.
-5. Starte die App mit `npm start`.
+- Browse active and past surveys, filter by category, and see which surveys end soon.
+- Create single-choice and multiple-choice questions with two to six answers each.
+- Vote more than once while a survey is active and see results update in real time.
+- View closed surveys and their final results in read-only mode.
 
-Git ignoriert `environment.ts`. Die Konfiguration ist im Browser einsehbar, sobald der Client in der App verwendet wird. Verwende ausschließlich den öffentlichen Schlüssel mit dem Präfix `sb_publishable_`. Private Schlüssel und Passwörter gehören niemals ins Frontend.
+## Tech stack
 
-Für ein neues, leeres Supabase-Projekt führe vor dem Verbindungstest [supabase/schema.sql](supabase/schema.sql) einmal vollständig im SQL Editor aus. Bei einem bereits eingerichteten Projekt entfällt dieser Schritt.
+Angular 22, TypeScript, HTML, SCSS, and Supabase (PostgreSQL and Realtime).
 
-## Tests und Build
+## Local setup
 
-- `npm test -- --watch=false` führt die lokalen Tests ohne Supabase-Zugriff aus.
-- `npm run check:supabase` prüft `surveys` und `questions` im konfigurierten Projekt über den Angular-Service.
-- `npm run build` erstellt den Produktionsbuild.
+Use Node.js 22.22.3 or later in the 22.x series, 24.15.0 or later in the 24.x series, or 26.x. The project uses npm 10.9.2 and requires a Supabase project.
+
+```sh
+git clone https://github.com/Fu1rkan/Poll-App.git
+cd Poll-App
+npm ci
+```
+
+### Supabase configuration
+
+Copy [environment.example.ts](src/environments/environment.example.ts) to `src/environments/environment.ts`. Set `supabaseUrl` to your project URL and `supabasePublishableKey` to your publishable key (`sb_publishable_…`).
+
+Git ignores this file, but its values are visible in the browser. Never use a secret key, service role key, or database password.
+
+### Database setup
+
+For a new Supabase project, run each script separately in the SQL Editor in this order.
+
+1. [schema.sql](supabase/schema.sql) creates the tables and configures Row Level Security and Realtime.
+2. [create-survey.sql](supabase/create-survey.sql) adds the function for publishing surveys.
+3. [submit-survey.sql](supabase/submit-survey.sql) adds the function for submitting votes.
+4. [seed.sql](supabase/seed.sql) optionally adds sample surveys.
+
+## Development
+
+Run `npm start` and open [localhost:4200](http://localhost:4200).
+
+## Production build
+
+Run `npm run build`. The browser files are written to `dist/poll-app/browser/`.
