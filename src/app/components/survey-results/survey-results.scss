@@ -84,6 +84,13 @@ h3,
   }
 }
 
+@media (width >= 1091px) {
+  :host:has(.empty) {
+    align-self: start;
+    margin-top: 177px;
+  }
+}
+
 @media (width < 1091px) {
   :host {
     margin-top: 40px;

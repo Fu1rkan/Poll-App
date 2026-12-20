@@ -188,5 +188,14 @@ p {
   .primary-button {
     width: 172px;
     min-height: 48px;
+    padding-block: 0;
+
+    &::after {
+      content: '';
+      width: 16px;
+      height: 16px;
+      background-color: currentColor;
+      mask: url('../../../../public/assets/icons/add-circle.svg') center / contain no-repeat;
+    }
   }
 }
