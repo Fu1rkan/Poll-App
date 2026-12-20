@@ -71,7 +71,7 @@ describe('SurveyService', () => {
       abortSignal: vi.fn().mockResolvedValue({ data: [{ ...question, submission_count: 10 }] }),
     };
     const client = {
-      channel: vi.fn(() => ({ on: vi.fn().mockReturnThis(), subscribe: vi.fn() })),
+      channel: vi.fn(),
       removeChannel: vi.fn(),
       from: vi.fn().mockReturnValue(query),
     };
@@ -80,11 +80,12 @@ describe('SurveyService', () => {
   }
 
   function startWatch(client: ReturnType<typeof mockRealtime>['client']) {
+    const channel = { on: vi.fn().mockReturnThis(), subscribe: vi.fn() };
+    client.channel.mockReturnValueOnce(channel);
     const receive = vi.fn();
     const live = vi.fn();
     const stop = TestBed.inject(SurveyService).watchResults(survey.id, receive, live);
     onTestFinished(stop);
-    const channel = client.channel.mock.results.at(-1)!.value;
     const status = channel.subscribe.mock.calls[0][0];
     const update = channel.on.mock.calls[0][2];
     return { receive, live, stop, channel, status, update };
@@ -167,11 +168,8 @@ describe('SurveyService', () => {
     expect(second.receive.mock.calls[0][0].get(question.id).submissionCount).toBe(10);
   });
 
-  it('times out a stalled publish request without retrying it', async ({ onTestFinished }) => {
+  it('times out a stalled publish request without retrying it', async () => {
     vi.useFakeTimers();
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
     const { request, service } = mockRequest(Response.json(null));
     request.mockImplementationOnce(
       (_, options) =>
@@ -194,6 +192,13 @@ describe('SurveyService', () => {
     expect(SurveyService.getVoteErrorState(new Error(message))).toBe('uncertain');
   });
 
+  function expectRpc(call: Parameters<typeof fetch>, name: string, body: object) {
+    const [url, options] = call;
+    expect(new URL(String(url)).pathname).toBe('/rest/v1/rpc/' + name);
+    expect(options?.method).toBe('POST');
+    expect(options?.body).toBe(JSON.stringify(body));
+  }
+
   it('posts the selected IDs once and requires confirmation for the same survey', async () => {
     const submission: SurveySubmission = {
       surveyId: survey.id,
@@ -201,10 +206,7 @@ describe('SurveyService', () => {
     };
     const { request, service } = mockRequest(Response.json(survey.id));
     await expect(service.submitSurvey(submission)).resolves.toBe(survey.id);
-    const [url, options] = request.mock.calls[0];
-    expect(new URL(String(url)).pathname).toBe('/rest/v1/rpc/submit_survey');
-    expect(options?.method).toBe('POST');
-    expect(options?.body).toBe(JSON.stringify({ p_submission: submission }));
+    expectRpc(request.mock.calls[0], 'submit_survey', { p_submission: submission });
     request.mockResolvedValueOnce(Response.json('other'));
     await expect(service.submitSurvey(submission)).rejects.toThrow('could not be confirmed');
     request.mockRejectedValueOnce(new TypeError('Offline'));
@@ -213,16 +215,15 @@ describe('SurveyService', () => {
   });
 
   it('loads one survey and maps its options and question order in one request', async () => {
-    const id = 'a4d5adbf-5a9c-438c-be49-a060089ae92e';
-    const second = { ...question, survey_id: id };
+    const second = { ...question, survey_id: detailId };
     const first = { ...second, id: 'day', position: 0 };
     const { service, request } = mockRequest(
-      Response.json([{ ...survey, id, questions: [second, first] }]),
+      Response.json([{ ...survey, id: detailId, questions: [second, first] }]),
     );
-    const result = await service.getSurveyById(id, new AbortController().signal);
+    const result = await service.getSurveyById(detailId, new AbortController().signal);
     expect(request).toHaveBeenCalledTimes(1);
     const url = new URL(String(request.mock.calls[0][0]));
-    expect(url.searchParams.get('id')).toBe('eq.' + id);
+    expect(url.searchParams.get('id')).toBe('eq.' + detailId);
     expect(url.searchParams.get('select')).toContain('questions(');
     expect(result?.questions.map((q) => q.position)).toEqual([0, 1]);
     expect(result?.questions[0].options).toEqual(first.options);
@@ -235,21 +236,16 @@ describe('SurveyService', () => {
       await expect(service.getSurveyById(id, signal)).resolves.toBeNull();
     }
     expect(request).not.toHaveBeenCalled();
-    const id = 'a4d5adbf-5a9c-438c-be49-a060089ae92e';
-    await expect(service.getSurveyById(id, signal)).resolves.toBeNull();
+    await expect(service.getSurveyById(detailId, signal)).resolves.toBeNull();
     request.mockResolvedValueOnce(Response.json({ message: 'Denied' }, { status: 403 }));
-    await expect(service.getSurveyById(id, signal)).rejects.toThrow('Denied');
+    await expect(service.getSurveyById(detailId, signal)).rejects.toThrow('Denied');
   });
 
   it('sends the draft to create_survey and returns the new ID', async () => {
-    const id = 'a4d5adbf-5a9c-438c-be49-a060089ae92e';
-    const { request, service } = mockRequest(Response.json(id));
-    await expect(service.createSurvey(input)).resolves.toBe(id);
+    const { request, service } = mockRequest(Response.json(detailId));
+    await expect(service.createSurvey(input)).resolves.toBe(detailId);
     expect(request).toHaveBeenCalledTimes(1);
-    const [url, options] = request.mock.calls[0];
-    expect(new URL(String(url)).pathname).toBe('/rest/v1/rpc/create_survey');
-    expect(options?.method).toBe('POST');
-    expect(options?.body).toBe(JSON.stringify({ p_survey: input }));
+    expectRpc(request.mock.calls[0], 'create_survey', { p_survey: input });
   });
 
   it('propagates a failed RPC without retrying', async () => {

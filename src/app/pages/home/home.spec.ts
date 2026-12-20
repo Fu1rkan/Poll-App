@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
-import { vi } from 'vitest';
+import { onTestFinished, vi } from 'vitest';
 import { CreateSurveyDialog } from '../../components/create-survey-dialog/create-survey-dialog';
 import { surveyCategories } from '../../models/survey-category';
 import { SurveyService } from '../../services/survey-service';
@@ -15,11 +15,9 @@ describe('Home surveys', () => {
     getSurveys = vi.fn<SurveyService['getSurveys']>().mockResolvedValue(createSampleSurveys()),
   ) {
     const createSurvey = vi.fn<SurveyService['createSurvey']>();
+    const service = { getSurveys, createSurvey };
     TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        { provide: SurveyService, useValue: { getSurveys, createSurvey } },
-      ],
+      providers: [provideRouter([]), { provide: SurveyService, useValue: service }],
     });
     const fixture = TestBed.createComponent(Home);
     const host = fixture.nativeElement as HTMLElement;
@@ -27,42 +25,36 @@ describe('Home surveys', () => {
     return { fixture, host, getSurveys, createSurvey };
   }
 
-  async function renderHome() {
-    const { fixture, host, getSurveys } = createHome();
-    await fixture.whenStable();
-    const [active, past] = host.querySelectorAll<HTMLButtonElement>(
-      'app-survey-filter .filter-button',
-    );
-    const list = host.querySelector('app-survey-list')!;
-
-    function selectCategory(name: string) {
-      host.querySelector<HTMLButtonElement>('app-dropdown button')!.click();
-      fixture.detectChanges();
-      const options = host.querySelectorAll<HTMLButtonElement>('[role="option"]');
-      Array.from(options)
-        .find((option) => option.textContent.trim() === name)!
-        .click();
+  function filterControls({ fixture, host }: ReturnType<typeof createHome>) {
+    const [active, past] = host.querySelectorAll<HTMLButtonElement>('.filter-button');
+    function click(button: HTMLButtonElement) {
+      button.click();
       fixture.detectChanges();
     }
-
-    return { fixture, host, active, past, list, selectCategory, getSurveys };
+    function selectCategory(name: string) {
+      click(host.querySelector<HTMLButtonElement>('app-dropdown button')!);
+      const options = host.querySelectorAll<HTMLButtonElement>('[role="option"]');
+      click(Array.from(options).find((option) => option.textContent.trim() === name)!);
+    }
+    return { active, past, click, selectCategory };
   }
 
-  function mockShowModal() {
-    const showModal = HTMLDialogElement.prototype.showModal;
-    HTMLDialogElement.prototype.showModal = vi.fn();
-    return () => {
-      HTMLDialogElement.prototype.showModal = showModal;
-    };
+  async function renderHome() {
+    const home = createHome();
+    await home.fixture.whenStable();
+    const list = home.host.querySelector('app-survey-list')!;
+    const categories = () =>
+      Array.from(list.querySelectorAll('.category'), (category) => category.textContent.trim());
+    const highlights = home.host.querySelector('.highlights')!.textContent;
+    return { ...home, ...filterControls(home), list, categories, highlights };
   }
 
   it('routes highlights, active cards and past cards to their survey', async () => {
-    const { fixture, host, list, past } = await renderHome();
+    const { click, host, list, past } = await renderHome();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     host.querySelector<HTMLButtonElement>('app-highlight-card button')!.click();
     list.querySelector<HTMLButtonElement>('app-survey-card button')!.click();
-    past.click();
-    fixture.detectChanges();
+    click(past);
     list.querySelector<HTMLButtonElement>('app-survey-card button')!.click();
     expect(navigate.mock.calls).toEqual([
       [['/survey', 'team-event']],
@@ -71,37 +63,45 @@ describe('Home surveys', () => {
     ]);
   });
 
-  it('shows confirmation only after a successful publish and the draft dialog closing', async ({
-    onTestFinished,
-  }) => {
-    onTestFinished(mockShowModal());
-    const { fixture, host, createSurvey, getSurveys } = createHome();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
-    createSurvey.mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValueOnce('new-id');
-    await fixture.whenStable();
+  function mockShowModal() {
+    const prototype = HTMLDialogElement.prototype;
+    const original = prototype.showModal;
+    prototype.showModal = vi.fn();
+    onTestFinished(() => {
+      prototype.showModal = original;
+    });
+  }
+
+  async function openDraft() {
+    mockShowModal();
+    const home = await renderHome();
+    const { host, fixture } = home;
     const trigger = host.querySelector<HTMLButtonElement>('app-hero button')!;
     trigger.click();
     await fixture.whenStable();
+    const dialog = host.querySelector('dialog')!;
+    dialog.close = vi.fn();
+    const confirmation = () => host.querySelector('app-confirmation-overlay dialog');
+    return { ...home, trigger, dialog, confirmation };
+  }
+
+  async function preparePublish() {
+    const draftPage = await openDraft();
+    const { fixture, dialog, createSurvey } = draftPage;
     const draft = fixture.debugElement.query(By.directive(CreateSurveyDialog));
-    draft.injector.get(CreateSurveyDialog).form.setValue({
+    draft.injector.get(CreateSurveyDialog).form.patchValue({
       title: 'Team lunch',
       category: surveyCategories.team,
-      description: null,
-      endDate: null,
       questions: [{ questionText: 'When?', options: ['Monday', 'Tuesday'], allowMultiple: false }],
     });
     fixture.detectChanges();
-    const dialog = host.querySelector('dialog')!;
-    dialog.close = vi.fn();
     const publish = dialog.querySelector<HTMLButtonElement>('.primary-button')!;
-    const confirmation = () => host.querySelector('app-confirmation-overlay dialog');
+    createSurvey.mockResolvedValue('new-id');
+    return { ...draftPage, publish };
+  }
 
-    publish.click();
-    await fixture.whenStable();
-    expect(dialog.querySelector('[role="alert"]')).not.toBeNull();
-    expect(dialog.close).not.toHaveBeenCalled();
-    expect(confirmation()).toBeNull();
-
+  async function publishDraft(draft: Awaited<ReturnType<typeof preparePublish>>) {
+    const { fixture, host, dialog, confirmation, publish } = draft;
     publish.click();
     await fixture.whenStable();
     expect(dialog.close).toHaveBeenCalledTimes(1);
@@ -110,7 +110,24 @@ describe('Home surveys', () => {
     await fixture.whenStable();
     expect(host.querySelector('app-create-survey-dialog')).toBeNull();
     expect(confirmation()?.querySelector('h2')?.textContent).toBe('Your survey is now published!');
+  }
 
+  it('shows confirmation only after a successful retry and the draft dialog closing', async () => {
+    const draft = await preparePublish();
+    draft.createSurvey.mockRejectedValueOnce(new Error('Unavailable'));
+    draft.publish.click();
+    await draft.fixture.whenStable();
+    expect(draft.dialog.querySelector('[role="alert"]')).not.toBeNull();
+    expect(draft.dialog.close).not.toHaveBeenCalled();
+    expect(draft.confirmation()).toBeNull();
+    await publishDraft(draft);
+  });
+
+  it('navigates once on confirmation and forgets the published ID on a new draft', async () => {
+    const draft = await preparePublish();
+    const { fixture, host, confirmation, trigger, getSurveys } = draft;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    await publishDraft(draft);
     expect(navigate).not.toHaveBeenCalled();
     confirmation()!.dispatchEvent(new Event('close'));
     await fixture.whenStable();
@@ -125,27 +142,28 @@ describe('Home surveys', () => {
     expect(navigate).toHaveBeenCalledTimes(1);
   });
 
-  it('opens a fresh draft from the hero after closing with Cancel', async ({ onTestFinished }) => {
-    onTestFinished(mockShowModal());
-    const { fixture, host, getSurveys } = await renderHome();
-    const trigger = host.querySelector<HTMLButtonElement>('app-hero button')!;
+  function fillInput(input: HTMLInputElement, value: string) {
+    input.value = value;
+    input.dispatchEvent(new Event('input'));
+  }
 
-    trigger.click();
-    await fixture.whenStable();
-    const dialog = host.querySelector('dialog')!;
+  async function editDraft() {
+    const draft = await openDraft();
+    const { fixture, dialog } = draft;
     expect(dialog.showModal).toHaveBeenCalledTimes(1);
     expect(dialog.querySelector('h2')?.textContent).toBe('Create new survey');
     expect(dialog.querySelector<HTMLButtonElement>('.primary-button')?.disabled).toBe(true);
 
-    const title = dialog.querySelector('input')!;
-    title.value = 'Weekend plans';
-    title.dispatchEvent(new Event('input'));
+    fillInput(dialog.querySelector('input')!, 'Weekend plans');
     dialog.querySelector<HTMLButtonElement>('.questions .secondary-button')!.click();
     await fixture.whenStable();
     expect(dialog.querySelectorAll('app-question-form')).toHaveLength(2);
-    const firstQuestion = dialog.querySelector<HTMLInputElement>('#question-1')!;
-    firstQuestion.value = 'Where should we go?';
-    firstQuestion.dispatchEvent(new Event('input'));
+    fillInput(dialog.querySelector<HTMLInputElement>('#question-1')!, 'Where should we go?');
+    return draft;
+  }
+
+  it('opens a fresh draft from the hero after closing with Cancel', async () => {
+    const { fixture, host, getSurveys, trigger, dialog } = await editDraft();
     dialog.close = vi.fn(() => {
       dialog.dispatchEvent(new Event('close'));
     });
@@ -225,69 +243,63 @@ describe('Home surveys', () => {
   });
 
   it('switches the list without changing the highlights or deselecting both filters', async () => {
-    const { fixture, host, active, past, list } = await renderHome();
-    const highlights = host.querySelector('.highlights')!.textContent;
+    const { click, host, active, past, list, highlights } = await renderHome();
     const pressed = () => [active, past].map((button) => button.getAttribute('aria-pressed'));
     expect(pressed()).toEqual(['true', 'false']);
     expect(list.textContent).toContain('No end date');
 
-    past.click();
-    fixture.detectChanges();
+    click(past);
     expect(pressed()).toEqual(['false', 'true']);
     expect(list.querySelectorAll('app-survey-card')).toHaveLength(2);
     expect(list.textContent).toContain('Ended');
     expect(list.textContent).not.toContain('No end date');
     expect(host.querySelector('.highlights')!.textContent).toBe(highlights);
 
-    past.click();
-    fixture.detectChanges();
+    click(past);
     expect(pressed()).toEqual(['false', 'true']);
-    active.click();
-    fixture.detectChanges();
+    click(active);
     expect(pressed()).toEqual(['true', 'false']);
     expect(list.textContent).toContain('No end date');
     expect(list.textContent).not.toContain('Ended');
   });
 
-  it('remembers the category for each status and only resets the current one', async () => {
-    const { fixture, host, active, past, list, selectCategory, getSurveys } = await renderHome();
-    const highlights = host.querySelector('.highlights')!.textContent;
-    const categories = () =>
-      Array.from(list.querySelectorAll('.category'), (category) => category.textContent.trim());
+  async function selectDifferentCategories() {
+    const home = await renderHome();
+    const { click, past, list, selectCategory, categories } = home;
 
     selectCategory('Team Activities');
     expect(categories()).toEqual(['Team Activities', 'Team Activities']);
     expect(list.textContent).not.toContain('Ended');
 
-    past.click();
-    fixture.detectChanges();
+    click(past);
     expect(categories()).toHaveLength(2);
     selectCategory('Gaming & Entertainment');
     expect(categories()).toEqual(['Gaming & Entertainment']);
     expect(list.textContent).toContain('Ended');
+    return home;
+  }
 
-    active.click();
-    fixture.detectChanges();
+  it('remembers each category and resets only the current status', async () => {
+    const { click, host, active, past, categories, selectCategory, highlights, getSurveys } =
+      await selectDifferentCategories();
+    click(active);
     expect(categories()).toEqual(['Team Activities', 'Team Activities']);
-    past.click();
-    fixture.detectChanges();
+    click(past);
     expect(categories()).toEqual(['Gaming & Entertainment']);
     selectCategory('All Surveys');
     expect(past.getAttribute('aria-pressed')).toBe('true');
     expect(categories()).toHaveLength(2);
     expect(host.querySelector('app-dropdown .selected-value')).toBeNull();
 
-    active.click();
-    fixture.detectChanges();
+    click(active);
     expect(categories()).toEqual(['Team Activities', 'Team Activities']);
     expect(host.querySelector('.highlights')!.textContent).toBe(highlights);
     expect(getSurveys).toHaveBeenCalledTimes(1);
   });
 
   it('shows a category-specific empty state and restores the list on reset', async () => {
-    const { fixture, past, list, selectCategory } = await renderHome();
-    past.click();
-    fixture.detectChanges();
+    const { click, past, list, selectCategory } = await renderHome();
+    click(past);
     selectCategory('Health & Wellness');
     expect(list.querySelector('[role="status"]')?.textContent.trim()).toBe(
       'No past surveys in Health & Wellness.',
@@ -301,9 +313,8 @@ describe('Home surveys', () => {
 
   it('adds a survey to the open past list when its deadline is reached', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-    const { fixture, past, list, getSurveys } = await renderHome();
-    past.click();
-    fixture.detectChanges();
+    const { click, fixture, past, list, getSurveys } = await renderHome();
+    click(past);
     vi.advanceTimersByTime(86_400_000 - 1);
     fixture.detectChanges();
     expect(list.textContent).not.toContain('Next Team Event');
