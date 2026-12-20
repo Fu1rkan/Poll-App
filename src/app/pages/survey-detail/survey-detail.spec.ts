@@ -282,7 +282,7 @@ describe('Survey detail route', () => {
     expect(watchResults).not.toHaveBeenCalled();
     expect(page.textContent).toContain('Category: ' + survey.category);
     expect(page.textContent).toContain('Choose your favourite activities.');
-    expect(page.querySelectorAll('h2')[1].textContent).toContain('Which activities?');
+    expect(page.querySelectorAll('article h2')[1].textContent).toContain('Which activities?');
     expect(page.querySelectorAll('.hint')).toHaveLength(1);
     expect(page.querySelectorAll('input[type=radio]:disabled')).toHaveLength(2);
     expect(page.querySelectorAll('input[type=checkbox]:disabled')).toHaveLength(2);
@@ -295,7 +295,7 @@ describe('Survey detail route', () => {
     expect(page.textContent).toContain('No end date');
     expect(page.textContent).toContain('There are no answers yet.');
     expect(page.querySelector('.description')).toBeNull();
-    expect(page.querySelectorAll('h2')).toHaveLength(1);
+    expect(page.querySelectorAll('article h2')).toHaveLength(1);
   });
 
   it('updates the title and handles missing surveys and errors on route changes', async () => {

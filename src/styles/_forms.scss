@@ -98,14 +98,13 @@ input[type='radio'] {
   cursor: pointer;
 
   @media (hover: hover) {
-    &:hover:has(> input:enabled) {
+    &:hover:has(input:enabled) {
       background-color: var(--color-answer-hover);
     }
   }
 
-  &:has(> input:disabled) {
+  &:has(input:disabled) {
     pointer-events: none;
-    opacity: 0.6;
   }
 
   > span {

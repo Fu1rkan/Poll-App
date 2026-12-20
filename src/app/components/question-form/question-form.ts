@@ -45,7 +45,6 @@ export class QuestionForm {
   readonly deleteRequested = output<void>();
   protected readonly options = computed(() => this.question().controls.options);
   protected readonly letters = 'ABCDEF'.slice(0, maximumAnswers);
-  protected readonly fixedAnswerCount = minimumAnswers;
   private readonly injector = inject(Injector);
   private readonly answerInputs = viewChildren<ElementRef<HTMLInputElement>>('answerInput');
   private readonly questionInput =
@@ -57,6 +56,11 @@ export class QuestionForm {
         this.questionInput().nativeElement.focus();
       }
     });
+  }
+
+  protected answerActionLabel(index: number): string {
+    const action = index < minimumAnswers ? 'Clear' : 'Remove';
+    return `${action} answer ${this.letters[index]} for question ${this.number()}`;
   }
 
   protected answerError(index: number): string | null {

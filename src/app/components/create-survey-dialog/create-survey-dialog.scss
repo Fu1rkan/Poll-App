@@ -10,10 +10,6 @@ dialog {
   border-radius: 6px clamp(48px, 9vw, 100px) 6px 6px;
   background-color: var(--color-primary-purple);
   color: var(--color-white);
-
-  &::backdrop {
-    background-color: rgb(0 0 0 / 60%);
-  }
 }
 
 header {

@@ -44,14 +44,18 @@
 
       <div class="questions">
         @for (question of details.questions; track question.id) {
-          <section [attr.aria-labelledby]="'question-' + question.id">
+          <section>
             <h2 [id]="'question-' + question.id">
               <span>{{ $index + 1 }}.</span>{{ question.questionText }}
             </h2>
             @if (question.allowMultiple) {
               <p class="hint">Multiple answers are possible.</p>
             }
-            <div class="answers">
+            <div
+              class="answers"
+              [attr.role]="question.allowMultiple ? 'group' : 'radiogroup'"
+              [attr.aria-labelledby]="'question-' + question.id"
+            >
               @for (option of question.options; track option.id) {
                 <label class="answer-option">
                   <span class="choice">

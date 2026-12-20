@@ -8,6 +8,10 @@ html:has(dialog:modal) {
   overflow: hidden;
 }
 
+dialog::backdrop {
+  background-color: rgb(0 0 0 / 60%);
+}
+
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] {
     animation: dialog-fade-in 200ms ease-out;

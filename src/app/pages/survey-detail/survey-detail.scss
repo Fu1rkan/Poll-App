@@ -116,16 +116,6 @@ h2 {
   align-items: flex-start;
   line-height: 20.5px;
 
-  &:has(input:disabled) {
-    pointer-events: none;
-  }
-
-  @media (hover: hover) {
-    &:hover:has(input:enabled) {
-      background-color: var(--color-answer-hover);
-    }
-  }
-
   .choice {
     padding: 3px;
   }

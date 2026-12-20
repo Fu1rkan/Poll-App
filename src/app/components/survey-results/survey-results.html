@@ -7,12 +7,12 @@
   {{ expanded() ? 'Close results' : 'See results' }}
 </button>
 <section id="survey-results" aria-labelledby="results-title">
-  <div id="results-title" role="heading" aria-level="2">
+  <h2 id="results-title">
     Survey results
     @if (active() && live()) {
       <span>LIVE</span>
     }
-  </div>
+  </h2>
   @if (active() && live() === null) {
     <p role="status">Connecting to live updates…</p>
   } @else if (active() && !live()) {
@@ -28,11 +28,19 @@
         @for (option of question.options; track option.id) {
           @let percent = percentage(option.votes, question.submissionCount);
           <div class="row">
-            <span>{{ letters[$index] }}</span>
-            <div class="bar" aria-hidden="true">
+            <span aria-hidden="true">{{ letters[$index] }}</span>
+            <div
+              class="bar"
+              role="meter"
+              [attr.aria-label]="letters[$index] + '. ' + option.text"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-valuenow]="percent"
+              [attr.aria-valuetext]="percent + '%'"
+            >
               <div [style.width.%]="percent"></div>
             </div>
-            <strong>{{ percent }}%</strong>
+            <strong aria-hidden="true">{{ percent }}%</strong>
           </div>
         }
       </div>
