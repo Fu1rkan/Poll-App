@@ -5,6 +5,7 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "build:da": "ng build --configuration production --base-href /angular-projects/poll-app/",
     "watch": "ng build --watch --configuration development",
     "test": "ng test --exclude=**/*.integration.spec.ts",
     "check:supabase": "ng test --watch=false --include=**/supabase.integration.spec.ts"
