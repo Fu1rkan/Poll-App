@@ -1,4 +1,4 @@
-export const surveyCategories = {
+export const SURVEY_CATEGORIES = {
   team: 'Team Activities',
   health: 'Health & Wellness',
   gaming: 'Gaming & Entertainment',
@@ -7,4 +7,4 @@ export const surveyCategories = {
   technology: 'Technology & Innovation',
 } as const;
 
-export type SurveyCategory = (typeof surveyCategories)[keyof typeof surveyCategories];
+export type SurveyCategory = (typeof SURVEY_CATEGORIES)[keyof typeof SURVEY_CATEGORIES];

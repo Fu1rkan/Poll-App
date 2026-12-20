@@ -1,6 +1,8 @@
 import { Routes } from '@angular/router';
+import type { SurveyDetail } from './pages/survey-detail/survey-detail';
 
-const loadSurveyDetail = () =>
+/** Loads the detail page on demand for all survey routes. */
+const loadSurveyDetail = (): Promise<typeof SurveyDetail> =>
   import('./pages/survey-detail/survey-detail').then((m) => m.SurveyDetail);
 
 export const routes: Routes = [

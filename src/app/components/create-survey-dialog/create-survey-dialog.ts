@@ -11,12 +11,12 @@ import {
 } from '@angular/core';
 import { FormArray, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import type { CreateQuestionInput, CreateSurveyInput } from '../../models/create-survey-input';
-import { surveyCategories, type SurveyCategory } from '../../models/survey-category';
+import { SURVEY_CATEGORIES, type SurveyCategory } from '../../models/survey-category';
 import { SurveyService } from '../../services/survey-service';
 import {
   endOfDay,
   hasValidAnswerCount,
-  minimumAnswers,
+  MINIMUM_ANSWERS,
   requiredText,
   validCategory,
   validEndDate,
@@ -40,7 +40,7 @@ export class CreateSurveyDialog implements AfterViewInit {
   private readonly publishButton =
     viewChild.required<ElementRef<HTMLButtonElement>>('publishButton');
   protected readonly publishState = signal<'idle' | 'publishing' | 'error'>('idle');
-  protected readonly categories = Object.values(surveyCategories);
+  protected readonly categories = Object.values(SURVEY_CATEGORIES);
   protected readonly questions = new FormArray([createQuestionGroup()], Validators.required);
   readonly form = new FormGroup({
     title: new FormControl('', { nonNullable: true, validators: requiredText }),
@@ -57,10 +57,12 @@ export class CreateSurveyDialog implements AfterViewInit {
     questions: this.questions,
   });
 
+  /** Opens the survey editor with keyboard focus inside the dialog. */
   ngAfterViewInit(): void {
     this.dialog().nativeElement.showModal();
   }
 
+  /** Keeps form controls clickable when validation messages appear. */
   protected keepClickTargetStable(event: MouseEvent): void {
     if (!(event.target instanceof Element)) return;
     const target = event.target.closest<HTMLElement>('button, input[type="checkbox"], label');
@@ -75,6 +77,7 @@ export class CreateSurveyDialog implements AfterViewInit {
     }
   }
 
+  /** Publishes a valid draft once and closes the dialog only after confirmation. */
   protected async publish(): Promise<void> {
     if (this.publishState() === 'publishing') return;
     const survey = this.prepareSurvey();
@@ -92,6 +95,7 @@ export class CreateSurveyDialog implements AfterViewInit {
     this.dialog().nativeElement.close();
   }
 
+  /** Keeps the draft intact and returns focus to Publish for a manual retry. */
   private handlePublishError(): void {
     this.publishState.set('error');
     afterNextRender(() => this.publishButton().nativeElement.focus(), {
@@ -99,6 +103,7 @@ export class CreateSurveyDialog implements AfterViewInit {
     });
   }
 
+  /** Rechecks the deadline and prepares a valid draft for publication. */
   private prepareSurvey(): CreateSurveyInput | null {
     const { title, category, description, endDate } = this.form.controls;
     endDate.updateValueAndValidity();
@@ -115,6 +120,7 @@ export class CreateSurveyDialog implements AfterViewInit {
     };
   }
 
+  /** Collects at least one question in the order shown in the editor. */
   private prepareQuestions(): CreateSurveyInput['questions'] | null {
     const questions: CreateQuestionInput[] = [];
     for (const question of this.questions.getRawValue()) {
@@ -131,20 +137,23 @@ export class CreateSurveyDialog implements AfterViewInit {
     return first ? [first, ...rest] : null;
   }
 
+  /** Trims answer text and rejects questions with too few or too many options. */
   private prepareOptions(answers: string[]): CreateQuestionInput['options'] | null {
     const options = answers.map((text) => text.trim());
     return hasValidAnswerCount(options) ? options : null;
   }
 
+  /** Appends a blank question without affecting earlier answers. */
   protected addQuestion(): void {
     this.questions.push(createQuestionGroup());
   }
 
+  /** Resets the first question but allows later questions to be removed. */
   protected removeQuestion(index: number): void {
     if (index === 0) {
       const first = this.questions.at(0);
       const options = first.controls.options;
-      while (options.length > minimumAnswers) {
+      while (options.length > MINIMUM_ANSWERS) {
         options.removeAt(-1);
       }
       first.reset();
@@ -153,6 +162,7 @@ export class CreateSurveyDialog implements AfterViewInit {
     }
   }
 
+  /** Records a valid category as a user edit for form validation. */
   protected selectCategory(value: string): void {
     const category = this.categories.find((option) => option === value);
     if (category) {

@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
 import { onTestFinished, vi } from 'vitest';
 import { CreateSurveyDialog } from '../../components/create-survey-dialog/create-survey-dialog';
-import { surveyCategories } from '../../models/survey-category';
+import { SURVEY_CATEGORIES } from '../../models/survey-category';
 import { SurveyService } from '../../services/survey-service';
 import { createSampleSurveys } from '../../testing/sample-surveys';
 import { getEndingSoonSurveys, Home } from './home';
@@ -91,7 +91,7 @@ describe('Home surveys', () => {
     const draft = fixture.debugElement.query(By.directive(CreateSurveyDialog));
     draft.injector.get(CreateSurveyDialog).form.patchValue({
       title: 'Team lunch',
-      category: surveyCategories.team,
+      category: SURVEY_CATEGORIES.team,
       questions: [{ questionText: 'When?', options: ['Monday', 'Tuesday'], allowMultiple: false }],
     });
     fixture.detectChanges();

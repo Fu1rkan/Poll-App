@@ -10,6 +10,7 @@ export class ConfirmationOverlay implements AfterViewInit {
   readonly closed = output<void>();
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
+  /** Shows the confirmation in a modal dialog that blocks interaction with the page. */
   ngAfterViewInit(): void {
     this.dialog().nativeElement.showModal();
   }

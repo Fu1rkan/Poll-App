@@ -69,9 +69,10 @@
                       (change)="selectAnswer(question, option.id, choice.checked)"
                     />
                   </span>
-                  <span
-                    ><strong>{{ letters[$index] }}.</strong><span>{{ option.text }}</span></span
-                  >
+                  <span>
+                    <span class="answer-letter">{{ letters[$index] }}.</span>
+                    <span>{{ option.text }}</span>
+                  </span>
                 </label>
               }
             </div>

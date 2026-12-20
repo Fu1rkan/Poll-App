@@ -3,10 +3,12 @@ import type { Question } from './question';
 export type SurveyStatus = 'active' | 'past';
 export type SurveySummary = Pick<Survey, 'id' | 'title' | 'category' | 'endDate'>;
 
+/** Treats surveys as active until their deadline or indefinitely if none is set. */
 export function isActive(survey: SurveySummary, now: number): boolean {
   return survey.endDate === null || Date.parse(survey.endDate) > now;
 }
 
+/** Rounds partial days up and returns zero for past or missing deadlines. */
 export function getRemainingDays(endDate: string | null, now: number): number {
   if (!endDate) return 0;
 

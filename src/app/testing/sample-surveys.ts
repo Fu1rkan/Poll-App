@@ -1,5 +1,5 @@
 import type { Survey } from '../models/survey';
-import { surveyCategories } from '../models/survey-category';
+import { SURVEY_CATEGORIES } from '../models/survey-category';
 
 export function createSampleSurveys(): Survey[] {
   const now = Date.now();
@@ -8,73 +8,73 @@ export function createSampleSurveys(): Survey[] {
     {
       id: 'gaming',
       title: 'Gaming habits and favorite games!',
-      category: surveyCategories.gaming,
+      category: SURVEY_CATEGORIES.gaming,
       days: 3,
     },
     {
       id: 'team-event',
       title: 'Let’s Plan the Next Team Event Together',
-      category: surveyCategories.team,
+      category: SURVEY_CATEGORIES.team,
       days: 1,
     },
     {
       id: 'wellness',
       title: 'Fit & wellness survey!',
-      category: surveyCategories.health,
+      category: SURVEY_CATEGORIES.health,
       days: 2,
     },
     {
       id: 'learning',
       title: 'How do you like to learn?',
-      category: surveyCategories.education,
+      category: SURVEY_CATEGORIES.education,
       days: null,
     },
     {
       id: 'movie-night',
       title: 'Pick a film for our Friday movie night',
-      category: surveyCategories.gaming,
+      category: SURVEY_CATEGORIES.gaming,
       days: -2,
     },
     {
       id: 'workshop',
       title: 'Choose our next workshop',
-      category: surveyCategories.technology,
+      category: SURVEY_CATEGORIES.technology,
       days: 4,
     },
     {
       id: 'weekend',
       title: 'Your ideal weekend getaway',
-      category: surveyCategories.lifestyle,
+      category: SURVEY_CATEGORIES.lifestyle,
       days: 7,
     },
     {
       id: 'workspace',
       title: 'What would make our shared workspace more comfortable and accessible for everyone?',
-      category: surveyCategories.team,
+      category: SURVEY_CATEGORIES.team,
       days: 10,
     },
     {
       id: 'exercise',
       title: 'How do you stay active?',
-      category: surveyCategories.health,
+      category: SURVEY_CATEGORIES.health,
       days: 5,
     },
     {
       id: 'lunch',
       title: 'Where should we go for lunch?',
-      category: surveyCategories.team,
+      category: SURVEY_CATEGORIES.team,
       days: -1,
     },
     {
       id: 'books',
       title: 'What should our book club read next?',
-      category: surveyCategories.education,
+      category: SURVEY_CATEGORIES.education,
       days: 12,
     },
     {
       id: 'digital-tools',
       title: 'Which tools help you focus?',
-      category: surveyCategories.technology,
+      category: SURVEY_CATEGORIES.technology,
       days: null,
     },
   ];

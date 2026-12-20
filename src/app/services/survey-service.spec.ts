@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { onTestFinished, vi } from 'vitest';
 import type { CreateSurveyInput } from '../models/create-survey-input';
-import { surveyCategories } from '../models/survey-category';
+import { SURVEY_CATEGORIES } from '../models/survey-category';
 import type { SurveySubmission } from '../models/survey-submission';
 import { SUPABASE_CONFIG, SupabaseService } from './supabase-service';
 import { SurveyService } from './survey-service';
@@ -31,7 +31,7 @@ describe('SurveyService', () => {
 
   const input: CreateSurveyInput = {
     title: survey.title,
-    category: surveyCategories.team,
+    category: SURVEY_CATEGORIES.team,
     questions: [
       {
         questionText: question.question_text,

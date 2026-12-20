@@ -40,6 +40,7 @@ export class Dropdown {
   private readonly trigger = viewChild.required<ElementRef<HTMLButtonElement>>('trigger');
   private readonly items = viewChildren<ElementRef<HTMLButtonElement>>('item');
 
+  /** Opens or dismisses the menu without changing the selection. */
   protected toggle(): void {
     if (this.isOpen()) {
       this.close();
@@ -48,11 +49,13 @@ export class Dropdown {
     }
   }
 
-  private open(startAtEnd = false): void {
+  /** Opens the menu and focuses an option once the list is ready. */
+  private open(startAtEnd: boolean = false): void {
     this.isOpen.set(true);
     afterNextRender(() => this.focusInitialOption(startAtEnd), { injector: this.injector });
   }
 
+  /** Prefers the selected option and otherwise starts at the first or last item. */
   private focusInitialOption(startAtEnd: boolean): void {
     const items = this.items();
     const selected = this.options().indexOf(this.selectedValue() ?? '');
@@ -60,6 +63,7 @@ export class Dropdown {
     items[selected < 0 ? fallback : selected]?.nativeElement.focus();
   }
 
+  /** Closes the menu and notifies the parent only when the selection changes. */
   protected select(value: string): void {
     this.close();
     if (value !== this.selectedValue()) {
@@ -67,12 +71,14 @@ export class Dropdown {
     }
   }
 
+  /** Dismisses the menu without taking focus away from an outside control. */
   protected closeIfOutside(target: EventTarget | null): void {
     if (this.isOpen() && target instanceof Node && !this.host.nativeElement.contains(target)) {
       this.close(false);
     }
   }
 
+  /** Handles keyboard navigation while keeping Escape local to the open menu. */
   protected onKeydown(event: KeyboardEvent): void {
     if (!this.isOpen()) {
       this.openWithArrowKey(event);
@@ -87,12 +93,14 @@ export class Dropdown {
     }
   }
 
+  /** Lets users enter the menu from either direction with the arrow keys. */
   private openWithArrowKey(event: KeyboardEvent): void {
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
     event.preventDefault();
     this.open(event.key === 'ArrowUp');
   }
 
+  /** Lets users cycle through options or jump to either end without selecting. */
   private moveFocus(event: KeyboardEvent): void {
     const items = this.items();
     const index = items.findIndex((item) => item.nativeElement === event.target);
@@ -108,7 +116,8 @@ export class Dropdown {
     }
   }
 
-  private close(restoreFocus = true): void {
+  /** Marks the field as touched and optionally returns focus to the trigger. */
+  private close(restoreFocus: boolean = true): void {
     this.isOpen.set(false);
     this.touched.emit();
     if (restoreFocus) this.trigger().nativeElement.focus();

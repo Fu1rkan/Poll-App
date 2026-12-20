@@ -13,7 +13,7 @@ import type { SelectedAnswer, SurveySubmission } from '../../models/survey-submi
 import { SurveyService } from '../../services/survey-service';
 import { hasValidAnswerCount } from '../../validators/survey-validators';
 
-const maxTimerDelay = 2_147_483_647;
+const MAX_TIMER_DELAY = 2_147_483_647;
 
 type VoteState = 'idle' | 'submitting' | 'submitted' | 'ended' | 'rejected' | 'uncertain';
 
@@ -71,6 +71,7 @@ export class SurveyDetail {
     return survey && !this.locked() ? this.buildSubmission(survey) : null;
   });
 
+  /** Keeps the voting deadline and live results in sync with the current survey. */
   constructor() {
     effect((onCleanup) => {
       const survey = this.currentSurvey();
@@ -85,20 +86,23 @@ export class SurveyDetail {
     });
   }
 
+  /** Schedules the switch to read-only mode when voting ends. */
   private watchDeadline(survey: Survey | null): () => void {
     let timer: ReturnType<typeof setTimeout>;
-    const refreshStatus = () => {
+    /** Rechecks voting eligibility in stages for deadlines beyond the timer limit. */
+    const refreshStatus = (): void => {
       const now = Date.now();
       const active = !!survey && isActive(survey, now);
       this.active.set(active);
       if (!active || !survey.endDate) return;
       const remaining = Date.parse(survey.endDate) - now;
-      timer = setTimeout(refreshStatus, Math.min(remaining, maxTimerDelay));
+      timer = setTimeout(refreshStatus, Math.min(remaining, MAX_TIMER_DELAY));
     };
     refreshStatus();
     return () => clearTimeout(timer);
   }
 
+  /** Updates live results without disturbing the current answer selection. */
   private watchResults(id: string): () => void {
     return this.surveyService.watchResults(
       id,
@@ -107,17 +111,20 @@ export class SurveyDetail {
     );
   }
 
+  /** Uses the question version with the most submissions to avoid stale results. */
   private latestQuestion(question: Question): Question {
     const update = this.updates().get(question.id);
     return update && update.submissionCount > question.submissionCount ? update : question;
   }
 
+  /** Rechecks the deadline and voting lock before accepting input. */
   private getSurveyForVoting(): Survey | null {
     const survey = this.currentSurvey();
     if (!survey || this.locked()) return null;
     return isActive(survey, Date.now()) ? survey : null;
   }
 
+  /** Replaces a single choice or toggles one option in a multiple-choice question. */
   protected selectAnswer(question: Question, optionId: string, checked: boolean): void {
     if (!this.getSurveyForVoting()) return;
 
@@ -130,6 +137,7 @@ export class SurveyDetail {
     this.voteState.set('idle');
   }
 
+  /** Returns the selected options only if their count fits the question type. */
   private selectedAnswer(question: Question): SelectedAnswer | null {
     const questionId = question.id;
     const ids = Array.from(this.selections().get(questionId) ?? []);
@@ -138,6 +146,7 @@ export class SurveyDetail {
     return { questionId, selectedOptionIds: ids };
   }
 
+  /** Prepares a vote only when every question has a valid answer. */
   private buildSubmission(survey: Survey): SurveySubmission | null {
     const answers: SelectedAnswer[] = [];
     for (const question of survey.questions) {
@@ -150,6 +159,7 @@ export class SurveyDetail {
     return first ? { surveyId: survey.id, answers: [first, ...rest] } : null;
   }
 
+  /** Submits one vote at a time and ignores responses for a previous survey. */
   protected async submitVote(): Promise<void> {
     const survey = this.getSurveyForVoting();
     const submission = this.submission();
@@ -165,18 +175,21 @@ export class SurveyDetail {
     if (this.currentSurvey() === survey) this.finishVote();
   }
 
+  /** Preserves the answers and locks voting if the server reports an expired survey. */
   private handleVoteError(error: unknown): void {
     const state = SurveyService.getVoteErrorState(error);
     if (state === 'ended') this.active.set(false);
     this.voteState.set(state);
   }
 
+  /** Clears the selection and reloads the survey after a confirmed vote. */
   private finishVote(): void {
     this.selections.set(new Map());
     this.voteState.set('submitted');
     this.survey.reload();
   }
 
+  /** Opens the new survey once the publication confirmation is dismissed. */
   protected openCreatedSurvey(id: string): void {
     this.createdSurveyId.set(null);
     void this.router.navigate(['/survey', id]);

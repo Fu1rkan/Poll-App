@@ -13,6 +13,9 @@ import { isActive, type SurveyStatus, type SurveySummary } from '../../models/su
 import type { SurveyCategory } from '../../models/survey-category';
 import { SurveyService } from '../../services/survey-service';
 
+const SURVEY_REFRESH_INTERVAL_MS = 60_000;
+const MAX_HIGHLIGHT_SURVEYS = 3;
+
 @Component({
   imports: [
     Header,
@@ -36,9 +39,10 @@ export class Home {
     loader: ({ abortSignal }) => this.surveyService.getSurveys(abortSignal),
     defaultValue: [],
   });
-  protected readonly now = toSignal(interval(60_000).pipe(map(() => Date.now())), {
-    initialValue: Date.now(),
-  });
+  protected readonly now = toSignal(
+    interval(SURVEY_REFRESH_INTERVAL_MS).pipe(map(() => Date.now())),
+    { initialValue: Date.now() },
+  );
   protected readonly surveyStatus = signal<SurveyStatus>('active');
   protected readonly categoryFilters = {
     active: signal<SurveyCategory | null>(null),
@@ -61,11 +65,13 @@ export class Home {
     getEndingSoonSurveys(this.surveys.value(), this.now()),
   );
 
+  /** Opens the detail page for a selected or newly published survey. */
   protected openSurvey(id: SurveySummary['id']): void {
     void this.router.navigate(['/survey', id]);
   }
 }
 
+/** Selects up to three active surveys with the nearest deadlines, earliest first. */
 export function getEndingSoonSurveys(
   surveys: readonly SurveySummary[],
   now: number,
@@ -76,5 +82,5 @@ export function getEndingSoonSurveys(
         survey.endDate !== null && isActive(survey, now),
     )
     .sort((a, b) => Date.parse(a.endDate) - Date.parse(b.endDate))
-    .slice(0, 3);
+    .slice(0, MAX_HIGHLIGHT_SURVEYS);
 }

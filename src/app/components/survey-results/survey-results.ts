@@ -17,6 +17,7 @@ export class SurveyResults {
     this.questions().some((question) => question.submissionCount > 0),
   );
 
+  /** Returns the rounded percentage of submissions that include this option. */
   protected percentage(votes: number, submissionCount: number): number {
     return submissionCount ? Math.round((votes / submissionCount) * 100) : 0;
   }

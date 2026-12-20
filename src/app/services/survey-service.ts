@@ -7,6 +7,8 @@ import type { Survey, SurveySummary } from '../models/survey';
 import type { SurveySubmission } from '../models/survey-submission';
 import { SupabaseService } from './supabase-service';
 
+const REALTIME_BATCH_DELAY_MS = 80;
+
 interface ResultWatch {
   surveyId: string;
   onResults: (results: ReadonlyMap<string, Question>) => void;
@@ -22,6 +24,7 @@ export class SurveyService {
   private readonly client = inject(SupabaseService).client;
   private channelNumber = 0;
 
+  /** Tracks live results for one survey independently of other subscriptions. */
   watchResults(
     surveyId: string,
     onResults: (results: ReadonlyMap<string, Question>) => void,
@@ -37,6 +40,7 @@ export class SurveyService {
     });
   }
 
+  /** Listens only for changes to questions in the selected survey. */
   private subscribeToQuestions(watch: ResultWatch): () => void {
     const { surveyId } = watch;
     const channel = this.client.channel(`survey:${surveyId}:${++this.channelNumber}`, {
@@ -52,6 +56,7 @@ export class SurveyService {
     return () => this.stopWatching(watch, channel);
   }
 
+  /** Marks results as offline on interruption and refreshes them on every connection. */
   private handleConnection(watch: ResultWatch, status: string): void | Promise<void> {
     if (watch.controller.signal.aborted) return;
     watch.version++;
@@ -59,6 +64,7 @@ export class SurveyService {
     watch.onLiveChange(false);
   }
 
+  /** Retrieves votes missed before the initial connection or during an outage. */
   private async synchronize(watch: ResultWatch, version: number): Promise<void> {
     const { signal } = watch.controller;
     const { data, error } = await this.client
@@ -73,6 +79,7 @@ export class SurveyService {
     watch.onLiveChange(true);
   }
 
+  /** Groups incoming vote updates and keeps the latest counts for each question. */
   private queueQuestion(watch: ResultWatch, row: QuestionRow): void {
     if (watch.controller.signal.aborted || row.survey_id !== watch.surveyId) return;
     const previous = watch.latest.get(row.id);
@@ -82,9 +89,10 @@ export class SurveyService {
     watch.timer ??= setTimeout(() => {
       watch.timer = undefined;
       watch.onResults(new Map(watch.latest));
-    }, 80);
+    }, REALTIME_BATCH_DELAY_MS);
   }
 
+  /** Cancels pending updates and disconnects this survey subscription. */
   private stopWatching(watch: ResultWatch, channel: RealtimeChannel): void {
     if (watch.controller.signal.aborted) return;
     watch.controller.abort();
@@ -92,6 +100,7 @@ export class SurveyService {
     void this.client.removeChannel(channel);
   }
 
+  /** Distinguishes expired surveys and rejected votes from unconfirmed outcomes. */
   static getVoteErrorState(error: unknown): 'ended' | 'rejected' | 'uncertain' {
     if (!error || typeof error !== 'object' || !('code' in error)) return 'uncertain';
 
@@ -106,6 +115,7 @@ export class SurveyService {
     }
   }
 
+  /** Submits a vote without retries and verifies which survey received it. */
   async submitSurvey(submission: SurveySubmission): Promise<Survey['id']> {
     const { data } = await this.client
       .rpc('submit_survey', { p_submission: submission })
@@ -118,6 +128,7 @@ export class SurveyService {
     return data;
   }
 
+  /** Publishes the survey and its questions together and returns the survey ID. */
   async createSurvey(survey: CreateSurveyInput): Promise<Survey['id']> {
     const { data } = await this.client
       .rpc('create_survey', { p_survey: survey })
@@ -130,6 +141,7 @@ export class SurveyService {
     return data;
   }
 
+  /** Loads only the survey fields needed for the home page. */
   async getSurveys(abortSignal: AbortSignal): Promise<SurveySummary[]> {
     const { data } = await this.client
       .from('surveys')
@@ -140,6 +152,7 @@ export class SurveyService {
     return data.map(mapSurveySummary);
   }
 
+  /** Loads a survey with its questions or returns null for an invalid or unknown ID. */
   async getSurveyById(id: string, abortSignal: AbortSignal): Promise<Survey | null> {
     if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) return null;
 
@@ -155,6 +168,7 @@ export class SurveyService {
   }
 }
 
+/** Converts a database row into the question model used for voting and results. */
 function mapQuestion(question: QuestionRow): Question {
   return {
     id: question.id,
@@ -167,6 +181,7 @@ function mapQuestion(question: QuestionRow): Question {
   };
 }
 
+/** Extracts the survey details shared by list cards and highlights. */
 function mapSurveySummary(
   survey: Pick<SurveyRow, 'id' | 'title' | 'category' | 'end_date'>,
 ): SurveySummary {
@@ -178,6 +193,7 @@ function mapSurveySummary(
   };
 }
 
+/** Restores the intended question order and rejects surveys without questions. */
 function mapSurvey(survey: SurveyRow & { questions: QuestionRow[] }): Survey {
   const [first, ...rest] = survey.questions
     .map(mapQuestion)

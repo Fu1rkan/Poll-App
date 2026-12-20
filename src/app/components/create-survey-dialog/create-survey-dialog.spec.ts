@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { FormControl } from '@angular/forms';
 import { vi } from 'vitest';
 import type { CreateSurveyInput } from '../../models/create-survey-input';
-import { surveyCategories } from '../../models/survey-category';
+import { SURVEY_CATEGORIES } from '../../models/survey-category';
 import { SurveyService } from '../../services/survey-service';
 import { CreateSurveyDialog } from './create-survey-dialog';
 
@@ -15,7 +15,7 @@ describe('CreateSurveyDialog', () => {
   const details = {
     title: 'Team lunch',
     description: null,
-    category: surveyCategories.team,
+    category: SURVEY_CATEGORIES.team,
     endDate: null,
   } satisfies Omit<CreateSurveyInput, 'questions'>;
   let dialog: HTMLDialogElement;
@@ -76,7 +76,7 @@ describe('CreateSurveyDialog', () => {
     click('app-dropdown button');
     const options = host.querySelectorAll<HTMLButtonElement>('[role="option"]');
     const labels = Array.from(options, (option) => option.textContent.trim());
-    expect(labels).toEqual(Object.values(surveyCategories));
+    expect(labels).toEqual(Object.values(SURVEY_CATEGORIES));
   });
 
   it('starts with one empty question and enables publishing after it is filled', () => {
@@ -96,7 +96,7 @@ describe('CreateSurveyDialog', () => {
     fillValidSurvey();
     const category: FormControl<string> = form.controls.category;
     const invalid = ['', '  ', 'All Surveys', 'Team activities', 'Other'];
-    for (const name of [...invalid, ...Object.values(surveyCategories)]) {
+    for (const name of [...invalid, ...Object.values(SURVEY_CATEGORIES)]) {
       category.setValue(name);
       fixture.detectChanges();
       expectPublishEnabled(!invalid.includes(name));
@@ -410,7 +410,7 @@ describe('CreateSurveyDialog', () => {
     fill('#survey-name', 'Team day');
     fill('#end-date', '2027-01-21');
     fill('#survey-description', 'Pick a time to meet.');
-    form.controls.category.setValue(surveyCategories.team);
+    form.controls.category.setValue(SURVEY_CATEGORIES.team);
     const before = form.getRawValue();
     expect(before.endDate).toBe('2027-01-21');
     expect(before.description).toBe('Pick a time to meet.');
