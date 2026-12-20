@@ -4,6 +4,8 @@ node_modules/
 /dist/
 /out-tsc/
 /coverage/
+playwright-report/
+test-results/
 *.tsbuildinfo
 
 # Local configuration and credentials
