@@ -2,7 +2,7 @@
   @let questionText = question().controls.questionText;
   @let questionError = questionText.invalid && (questionText.dirty || questionText.touched);
   <div class="question-heading">
-    <label id="question-label-{{ number() }}" for="question-{{ number() }}">
+    <label class="required-label" id="question-label-{{ number() }}" for="question-{{ number() }}">
       {{ number() }}. Question
     </label>
     <button
@@ -29,13 +29,13 @@
   }
 
   <div class="answers-heading">
-    <span>Answers</span>
+    <span class="required-label" id="answers-label-{{ number() }}">Answers</span>
     <label class="multiple">
       <input type="checkbox" formControlName="allowMultiple" />
       Allow multiple answers.
     </label>
   </div>
-  <div class="options">
+  <div class="options" role="group" [attr.aria-labelledby]="'answers-label-' + number()">
     @for (option of options().controls; track option) {
       @let letter = letters[$index];
       @let error = answerError($index);

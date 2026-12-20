@@ -19,6 +19,10 @@ fieldset {
   margin-bottom: 4px;
 }
 
+.required-label::after {
+  content: ' *' / '';
+}
+
 .answers-heading {
   flex-wrap: wrap;
   margin: 24px 0 16px;

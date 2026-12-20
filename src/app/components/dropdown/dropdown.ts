@@ -25,6 +25,7 @@ let nextDropdownId = 0;
 })
 export class Dropdown {
   readonly buttonText = input.required<string>();
+  readonly isRequired = input(false);
   readonly options = input.required<readonly string[]>();
   readonly selectedValue = input<string | null>(null);
   readonly errorMessage = input<string | null>(null);

@@ -65,7 +65,8 @@
         </div>
 
         <app-dropdown
-          buttonText="Choose category *"
+          buttonText="Choose category"
+          [isRequired]="true"
           [options]="categories"
           [selectedValue]="category.value"
           [errorMessage]="

@@ -3,6 +3,7 @@
   class="trigger"
   type="button"
   aria-haspopup="listbox"
+  [attr.aria-label]="isRequired() ? buttonText() + ' (required)' : null"
   [attr.aria-expanded]="isOpen()"
   [attr.aria-controls]="isOpen() ? menuId : null"
   [attr.aria-invalid]="errorMessage() ? 'true' : null"
@@ -13,12 +14,18 @@
   (blur)="!isOpen() && touched.emit()"
   (click)="toggle()"
 >
-  <span>{{ buttonText() }}</span>
+  <span>{{ buttonText() }}{{ isRequired() ? ' *' : '' }}</span>
   <span class="arrow" aria-hidden="true"></span>
 </button>
 
 @if (isOpen()) {
-  <div class="menu" role="listbox" [id]="menuId" [attr.aria-label]="buttonText()">
+  <div
+    class="menu"
+    role="listbox"
+    [id]="menuId"
+    [attr.aria-label]="buttonText()"
+    [attr.aria-required]="isRequired() || null"
+  >
     @for (option of options(); track option) {
       <button
         #item
