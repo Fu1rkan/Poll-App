@@ -45,3 +45,5 @@ Run `npm start` and open [localhost:4200](http://localhost:4200).
 ## Production build
 
 Run `npm run build`. The browser files are written to `dist/poll-app/browser/`.
+
+For deployment to the Developer Akademie server, run `npm run build:da`. This sets the base href to `/angular-projects/poll-app/` and uses the same output directory.

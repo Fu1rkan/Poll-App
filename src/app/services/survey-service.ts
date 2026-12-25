@@ -9,6 +9,8 @@ import { SupabaseService } from './supabase-service';
 
 const REALTIME_BATCH_DELAY_MS = 80;
 
+type StopWatching = (reason?: 'expired') => void;
+
 interface ResultWatch {
   surveyId: string;
   onResults: (results: ReadonlyMap<string, Question>) => void;
@@ -29,7 +31,7 @@ export class SurveyService {
     surveyId: string,
     onResults: (results: ReadonlyMap<string, Question>) => void,
     onLiveChange: (live: boolean) => void,
-  ): () => void {
+  ): StopWatching {
     return this.subscribeToQuestions({
       surveyId,
       onResults,
@@ -41,7 +43,7 @@ export class SurveyService {
   }
 
   /** Listens only for changes to questions in the selected survey. */
-  private subscribeToQuestions(watch: ResultWatch): () => void {
+  private subscribeToQuestions(watch: ResultWatch): StopWatching {
     const { surveyId } = watch;
     const channel = this.client.channel(`survey:${surveyId}:${++this.channelNumber}`, {
       config: { postgres_changes_options: { wait: true } },
@@ -53,7 +55,7 @@ export class SurveyService {
         ({ new: row }) => this.queueQuestion(watch, row),
       )
       .subscribe((status) => this.handleConnection(watch, status));
-    return () => this.stopWatching(watch, channel);
+    return (reason) => this.stopWatching(watch, channel, reason === 'expired');
   }
 
   /** Marks results as offline on interruption and refreshes them on every connection. */
@@ -86,17 +88,22 @@ export class SurveyService {
     if (previous && previous.submissionCount >= row.submission_count) return;
 
     watch.latest.set(row.id, mapQuestion(row));
-    watch.timer ??= setTimeout(() => {
-      watch.timer = undefined;
-      watch.onResults(new Map(watch.latest));
-    }, REALTIME_BATCH_DELAY_MS);
+    watch.timer ??= setTimeout(() => this.flushResults(watch), REALTIME_BATCH_DELAY_MS);
   }
 
-  /** Cancels pending updates and disconnects this survey subscription. */
-  private stopWatching(watch: ResultWatch, channel: RealtimeChannel): void {
+  /** Delivers the latest counts once per pending batch. */
+  private flushResults(watch: ResultWatch): void {
+    if (watch.timer === undefined) return;
+    watch.timer = undefined;
+    watch.onResults(new Map(watch.latest));
+  }
+
+  /** Preserves the final batch on expiry and discards it when leaving the survey. */
+  private stopWatching(watch: ResultWatch, channel: RealtimeChannel, expired: boolean): void {
     if (watch.controller.signal.aborted) return;
-    watch.controller.abort();
     clearTimeout(watch.timer);
+    if (expired) this.flushResults(watch);
+    watch.controller.abort();
     void this.client.removeChannel(channel);
   }
 

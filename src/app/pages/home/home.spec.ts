@@ -1,19 +1,47 @@
-import { TestBed } from '@angular/core/testing';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter, Router } from '@angular/router';
-import { onTestFinished, vi } from 'vitest';
+import { type Mock, onTestFinished, vi } from 'vitest';
 import { CreateSurveyDialog } from '../../components/create-survey-dialog/create-survey-dialog';
 import { SURVEY_CATEGORIES } from '../../models/survey-category';
 import { SurveyService } from '../../services/survey-service';
 import { createSampleSurveys } from '../../testing/sample-surveys';
 import { getEndingSoonSurveys, Home } from './home';
 
+interface HomeFixture {
+  fixture: ComponentFixture<Home>;
+  host: HTMLElement;
+  getSurveys: Mock<SurveyService['getSurveys']>;
+  createSurvey: Mock<SurveyService['createSurvey']>;
+}
+
+interface FilterControls {
+  active: HTMLButtonElement;
+  past: HTMLButtonElement;
+  click: (button: HTMLButtonElement) => void;
+  selectCategory: (name: string) => void;
+}
+
+interface HomePage extends HomeFixture, FilterControls {
+  list: Element;
+  categories: () => string[];
+  highlights: string;
+}
+
+interface DraftPage extends HomePage {
+  trigger: HTMLButtonElement;
+  dialog: HTMLDialogElement;
+  confirmation: () => Element | null;
+}
+
+type PublishPage = DraftPage & { publish: HTMLButtonElement };
+
 describe('Home surveys', () => {
   afterEach(() => vi.useRealTimers());
 
-  function createHome(
-    getSurveys = vi.fn<SurveyService['getSurveys']>().mockResolvedValue(createSampleSurveys()),
-  ) {
+  function createHome(request?: HomeFixture['getSurveys']): HomeFixture {
+    const getSurveys =
+      request ?? vi.fn<SurveyService['getSurveys']>().mockResolvedValue(createSampleSurveys());
     const createSurvey = vi.fn<SurveyService['createSurvey']>();
     const service = { getSurveys, createSurvey };
     TestBed.configureTestingModule({
@@ -25,13 +53,13 @@ describe('Home surveys', () => {
     return { fixture, host, getSurveys, createSurvey };
   }
 
-  function filterControls({ fixture, host }: ReturnType<typeof createHome>) {
+  function filterControls({ fixture, host }: HomeFixture): FilterControls {
     const [active, past] = host.querySelectorAll<HTMLButtonElement>('.filter-button');
-    function click(button: HTMLButtonElement) {
+    function click(button: HTMLButtonElement): void {
       button.click();
       fixture.detectChanges();
     }
-    function selectCategory(name: string) {
+    function selectCategory(name: string): void {
       click(host.querySelector<HTMLButtonElement>('app-dropdown button')!);
       const options = host.querySelectorAll<HTMLButtonElement>('[role="option"]');
       click(Array.from(options).find((option) => option.textContent.trim() === name)!);
@@ -39,11 +67,11 @@ describe('Home surveys', () => {
     return { active, past, click, selectCategory };
   }
 
-  async function renderHome() {
+  async function renderHome(): Promise<HomePage> {
     const home = createHome();
     await home.fixture.whenStable();
     const list = home.host.querySelector('app-survey-list')!;
-    const categories = () =>
+    const categories = (): string[] =>
       Array.from(list.querySelectorAll('.category'), (category) => category.textContent.trim());
     const highlights = home.host.querySelector('.highlights')!.textContent;
     return { ...home, ...filterControls(home), list, categories, highlights };
@@ -63,7 +91,7 @@ describe('Home surveys', () => {
     ]);
   });
 
-  function mockShowModal() {
+  function mockShowModal(): void {
     const prototype = HTMLDialogElement.prototype;
     const original = prototype.showModal;
     prototype.showModal = vi.fn();
@@ -72,7 +100,7 @@ describe('Home surveys', () => {
     });
   }
 
-  async function openDraft() {
+  async function openDraft(): Promise<DraftPage> {
     mockShowModal();
     const home = await renderHome();
     const { host, fixture } = home;
@@ -81,11 +109,12 @@ describe('Home surveys', () => {
     await fixture.whenStable();
     const dialog = host.querySelector('dialog')!;
     dialog.close = vi.fn();
-    const confirmation = () => host.querySelector('app-confirmation-overlay dialog');
+    const confirmation = (): Element | null =>
+      host.querySelector('app-confirmation-overlay dialog');
     return { ...home, trigger, dialog, confirmation };
   }
 
-  async function preparePublish() {
+  async function preparePublish(): Promise<PublishPage> {
     const draftPage = await openDraft();
     const { fixture, dialog, createSurvey } = draftPage;
     const draft = fixture.debugElement.query(By.directive(CreateSurveyDialog));
@@ -100,7 +129,7 @@ describe('Home surveys', () => {
     return { ...draftPage, publish };
   }
 
-  async function publishDraft(draft: Awaited<ReturnType<typeof preparePublish>>) {
+  async function publishDraft(draft: PublishPage): Promise<void> {
     const { fixture, host, dialog, confirmation, publish } = draft;
     publish.click();
     await fixture.whenStable();
@@ -142,12 +171,12 @@ describe('Home surveys', () => {
     expect(navigate).toHaveBeenCalledTimes(1);
   });
 
-  function fillInput(input: HTMLInputElement, value: string) {
+  function fillInput(input: HTMLInputElement, value: string): void {
     input.value = value;
     input.dispatchEvent(new Event('input'));
   }
 
-  async function editDraft() {
+  async function editDraft(): Promise<DraftPage> {
     const draft = await openDraft();
     const { fixture, dialog } = draft;
     expect(dialog.showModal).toHaveBeenCalledTimes(1);
@@ -244,7 +273,8 @@ describe('Home surveys', () => {
 
   it('switches the list without changing the highlights or deselecting both filters', async () => {
     const { click, host, active, past, list, highlights } = await renderHome();
-    const pressed = () => [active, past].map((button) => button.getAttribute('aria-pressed'));
+    const pressed = (): (string | null)[] =>
+      [active, past].map((button) => button.getAttribute('aria-pressed'));
     expect(pressed()).toEqual(['true', 'false']);
     expect(list.textContent).toContain('No end date');
 
@@ -263,7 +293,7 @@ describe('Home surveys', () => {
     expect(list.textContent).not.toContain('Ended');
   });
 
-  async function selectDifferentCategories() {
+  async function selectDifferentCategories(): Promise<HomePage> {
     const home = await renderHome();
     const { click, past, list, selectCategory, categories } = home;
 
@@ -330,7 +360,7 @@ describe('Home surveys', () => {
   it('refreshes the highlights and removes expired surveys from the list', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     const { fixture, host } = await renderHome();
-    const labels = () =>
+    const labels = (): string[] =>
       Array.from(host.querySelectorAll('app-highlight-card time'), (time) =>
         time.textContent.trim(),
       );

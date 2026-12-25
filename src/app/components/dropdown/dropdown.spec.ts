@@ -15,16 +15,16 @@ describe('Dropdown', () => {
     trigger = host.querySelector('button')!;
   });
 
-  function items() {
+  function items(): NodeListOf<HTMLButtonElement> {
     return host.querySelectorAll<HTMLButtonElement>('[role="option"]');
   }
 
-  function click(button: HTMLButtonElement) {
+  function click(button: HTMLButtonElement): void {
     button.click();
     fixture.detectChanges();
   }
 
-  function press(key: string) {
+  function press(key: string): KeyboardEvent {
     const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
     document.activeElement?.dispatchEvent(event);
     fixture.detectChanges();

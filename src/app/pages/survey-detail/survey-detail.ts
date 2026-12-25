@@ -104,11 +104,15 @@ export class SurveyDetail {
 
   /** Updates live results without disturbing the current answer selection. */
   private watchResults(id: string): () => void {
-    return this.surveyService.watchResults(
+    const stop = this.surveyService.watchResults(
       id,
       (results) => this.updates.set(results),
       (live) => this.live.set(live),
     );
+    return () => {
+      if (!this.active() && this.currentSurvey()?.id === id) stop('expired');
+      else stop();
+    };
   }
 
   /** Uses the question version with the most submissions to avoid stale results. */

@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { onTestFinished, vi } from 'vitest';
+import { type Mock, onTestFinished, vi } from 'vitest';
 import type { CreateSurveyInput } from '../models/create-survey-input';
+import type { SurveySummary } from '../models/survey';
 import { SURVEY_CATEGORIES } from '../models/survey-category';
 import type { SurveySubmission } from '../models/survey-submission';
 import { SUPABASE_CONFIG, SupabaseService } from './supabase-service';
@@ -41,7 +42,23 @@ describe('SurveyService', () => {
     ],
   };
 
-  function mockRequest(response: Response) {
+  interface RealtimeMock {
+    client: { channel: Mock; removeChannel: Mock; from: Mock };
+    query: { select: Mock; eq: Mock; abortSignal: Mock };
+  }
+
+  interface TestWatch {
+    receive: Mock;
+    live: Mock;
+    stop: ReturnType<SurveyService['watchResults']>;
+    channel: { on: Mock; subscribe: Mock };
+    status: (status: string) => void | Promise<void>;
+    update: (payload: { new: typeof question }) => void;
+  }
+
+  type FetchMock = Mock<typeof fetch>;
+
+  function mockRequest(response: Response): { request: FetchMock; service: SurveyService } {
     const request = vi.fn<typeof fetch>().mockResolvedValue(response);
     vi.stubGlobal('fetch', request);
     TestBed.overrideProvider(SUPABASE_CONFIG, {
@@ -53,7 +70,7 @@ describe('SurveyService', () => {
     return { request, service: TestBed.inject(SurveyService) };
   }
 
-  function load(response: Response) {
+  function load(response: Response): { request: FetchMock; result: Promise<SurveySummary[]> } {
     const { request, service } = mockRequest(response);
     const result = service.getSurveys(new AbortController().signal);
     return { request, result };
@@ -64,7 +81,7 @@ describe('SurveyService', () => {
     vi.unstubAllGlobals();
   });
 
-  function mockRealtime() {
+  function mockRealtime(): RealtimeMock {
     const query = {
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
@@ -79,19 +96,19 @@ describe('SurveyService', () => {
     return { client, query };
   }
 
-  function startWatch(client: ReturnType<typeof mockRealtime>['client']) {
+  function startWatch(client: RealtimeMock['client']): TestWatch {
     const channel = { on: vi.fn().mockReturnThis(), subscribe: vi.fn() };
     client.channel.mockReturnValueOnce(channel);
     const receive = vi.fn();
     const live = vi.fn();
     const stop = TestBed.inject(SurveyService).watchResults(survey.id, receive, live);
-    onTestFinished(stop);
+    onTestFinished(() => stop());
     const status = channel.subscribe.mock.calls[0][0];
     const update = channel.on.mock.calls[0][2];
     return { receive, live, stop, channel, status, update };
   }
 
-  function setupRealtime() {
+  function setupRealtime(): RealtimeMock & TestWatch {
     vi.useFakeTimers();
     const { client, query } = mockRealtime();
     return { client, query, ...startWatch(client) };
@@ -155,6 +172,26 @@ describe('SurveyService', () => {
     expect(client.from).toHaveBeenCalledTimes(1);
   });
 
+  it('delivers the final pending batch once before disconnecting at expiry', () => {
+    const { client, update, receive, stop } = setupRealtime();
+    update({ new: question });
+    update({ new: { ...question, submission_count: 8 } });
+    stop('expired');
+    expect(receive).toHaveBeenCalledBefore(client.removeChannel);
+    expect(receive.mock.calls[0][0].get(question.id).submissionCount).toBe(8);
+    vi.advanceTimersByTime(100);
+    expect(receive).toHaveBeenCalledTimes(1);
+    expect(client.from).not.toHaveBeenCalled();
+  });
+
+  it('does not repeat a batch already delivered before expiry', () => {
+    const { update, receive, stop } = setupRealtime();
+    update({ new: question });
+    vi.advanceTimersByTime(100);
+    stop('expired');
+    expect(receive).toHaveBeenCalledTimes(1);
+  });
+
   it('isolates parallel realtime subscriptions for the same survey', async () => {
     const first = setupRealtime();
     const second = startWatch(first.client);
@@ -192,7 +229,7 @@ describe('SurveyService', () => {
     expect(SurveyService.getVoteErrorState(new Error(message))).toBe('uncertain');
   });
 
-  function expectRpc(call: Parameters<typeof fetch>, name: string, body: object) {
+  function expectRpc(call: Parameters<typeof fetch>, name: string, body: object): void {
     const [url, options] = call;
     expect(new URL(String(url)).pathname).toBe('/rest/v1/rpc/' + name);
     expect(options?.method).toBe('POST');

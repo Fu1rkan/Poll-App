@@ -20,6 +20,7 @@ describe('CreateSurveyDialog', () => {
   } satisfies Omit<CreateSurveyInput, 'questions'>;
   let dialog: HTMLDialogElement;
   let form: CreateSurveyDialog['form'];
+  type Draft = ReturnType<typeof form.getRawValue>;
   let publish: HTMLButtonElement;
 
   beforeEach(() => {
@@ -37,24 +38,24 @@ describe('CreateSurveyDialog', () => {
     fixture.detectChanges();
   });
 
-  function fill(selector: string, value: string) {
+  function fill(selector: string, value: string): void {
     const field = host.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
     field.value = value;
     field.dispatchEvent(new Event('input'));
     fixture.detectChanges();
   }
 
-  function click(selector: string) {
+  function click(selector: string): void {
     host.querySelector<HTMLButtonElement>(selector)!.click();
     fixture.detectChanges();
   }
 
-  function selectFirstCategory() {
+  function selectFirstCategory(): void {
     click('app-dropdown button');
     click('app-dropdown [role="option"]');
   }
 
-  function fillValidSurvey() {
+  function fillValidSurvey(): void {
     fill('#survey-name', ' Team lunch ');
     selectFirstCategory();
     fill('#question-1', ' Which day? ');
@@ -62,7 +63,7 @@ describe('CreateSurveyDialog', () => {
     fill('#answer-1-B', 'Saturday ');
   }
 
-  function expectPublishEnabled(enabled: boolean) {
+  function expectPublishEnabled(enabled: boolean): void {
     expect(form.valid).toBe(enabled);
     expect(publish.disabled).toBe(!enabled);
   }
@@ -261,7 +262,7 @@ describe('CreateSurveyDialog', () => {
     expect(dialog.close).toHaveBeenCalledTimes(1);
   });
 
-  function fillDetailedDraft() {
+  function fillDetailedDraft(): Draft {
     fillValidSurvey();
     fill('#survey-description', ' Pick a day. ');
     fill('#end-date', '2099-06-05');
@@ -275,7 +276,7 @@ describe('CreateSurveyDialog', () => {
     return form.getRawValue();
   }
 
-  async function failPublish() {
+  async function failPublish(): Promise<Draft> {
     createSurvey.mockRejectedValueOnce(new Error('Internal database error'));
     const draft = fillDetailedDraft();
     expectPublishEnabled(true);
@@ -317,7 +318,7 @@ describe('CreateSurveyDialog', () => {
     expect(dialog.close).toHaveBeenCalledTimes(1);
   });
 
-  function fillFirstQuestion() {
+  function fillFirstQuestion(): typeof form.controls.questions.controls[number] {
     fillValidSurvey();
     click('.tertiary-button');
     fill('#answer-1-C', 'Sunday');
@@ -367,7 +368,7 @@ describe('CreateSurveyDialog', () => {
     expect(questions.at(1).controls.options.getRawValue()).toEqual(['', '', 'Both']);
   });
 
-  function headings() {
+  function headings(): string[] {
     const labels = host.querySelectorAll('.question-heading label');
     return Array.from(labels, (label) => label.textContent.trim());
   }

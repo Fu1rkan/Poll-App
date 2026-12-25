@@ -17,16 +17,16 @@ describe('QuestionForm', () => {
     add = host.querySelector<HTMLButtonElement>('.tertiary-button')!;
   });
 
-  function click(button: HTMLButtonElement) {
+  function click(button: HTMLButtonElement): void {
     button.click();
     fixture.detectChanges();
   }
 
-  function remove(letter: string) {
+  function remove(letter: string): void {
     click(host.querySelector<HTMLButtonElement>(`#answer-1-${letter} + button`)!);
   }
 
-  function labels() {
+  function labels(): string[] {
     return Array.from(host.querySelectorAll('.option label'), (label) => label.textContent.trim());
   }
 

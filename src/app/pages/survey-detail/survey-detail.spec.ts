@@ -9,6 +9,25 @@ import { SurveyService } from '../../services/survey-service';
 import { createSampleSurveys } from '../../testing/sample-surveys';
 import { SurveyDetail } from './survey-detail';
 
+interface VoteControls {
+  complete: HTMLButtonElement;
+  choose: (...indices: number[]) => void;
+}
+
+interface SurveyPage {
+  router: RouterTestingHarness;
+  page: HTMLElement;
+}
+
+interface EndedPage extends SurveyPage {
+  survey: Survey;
+}
+
+interface VotingPage extends SurveyPage, VoteControls {
+  component: SurveyDetail;
+  first: Question;
+}
+
 describe('Survey detail route', () => {
   const stop = vi.fn();
   const watchResults = vi.fn<SurveyService['watchResults']>().mockReturnValue(stop);
@@ -27,20 +46,20 @@ describe('Survey detail route', () => {
     });
   });
 
-  async function navigate(router: RouterTestingHarness, id: string) {
+  async function navigate(router: RouterTestingHarness, id: string): Promise<HTMLElement> {
     await router.navigateByUrl('/survey/' + id);
     await router.fixture.whenStable();
     return router.routeNativeElement!;
   }
 
-  function createVotingSurvey(endDate: string | null) {
+  function createVotingSurvey(endDate: string | null): Survey {
     const [sample] = createSampleSurveys();
     const first = sample.questions[0];
     const multiple = { ...first, id: 'multiple', allowMultiple: true };
-    return { ...sample, endDate, questions: [first, multiple] } satisfies Survey;
+    return { ...sample, endDate, questions: [first, multiple] };
   }
 
-  async function openSurvey(endDate: string | null = null) {
+  async function openSurvey(endDate: string | null = null): Promise<VotingPage> {
     const survey = createVotingSurvey(endDate);
     const first = survey.questions[0];
     getSurveyById.mockImplementation(async (id) => ({ ...survey, id }));
@@ -51,9 +70,9 @@ describe('Survey detail route', () => {
     return { router, component, page, first, ...voteControls(router, page) };
   }
 
-  function voteControls(router: RouterTestingHarness, page: HTMLElement) {
+  function voteControls(router: RouterTestingHarness, page: HTMLElement): VoteControls {
     const complete = page.querySelector<HTMLButtonElement>('.complete')!;
-    function choose(...indices: number[]) {
+    function choose(...indices: number[]): void {
       const inputs = page.querySelectorAll<HTMLInputElement>('article input');
       for (const index of indices) {
         inputs[index].click();
@@ -63,7 +82,7 @@ describe('Survey detail route', () => {
     return { complete, choose };
   }
 
-  function sendLiveResults(first: Question) {
+  function sendLiveResults(first: Question): void {
     const [id, receive] = watchResults.mock.calls[0];
     expect(id).toBe('first');
     const updated = {
@@ -93,13 +112,13 @@ describe('Survey detail route', () => {
   it('stops watching on survey changes and component destruction', async () => {
     const { router } = await openSurvey();
     await navigate(router, 'second');
-    expect(stop).toHaveBeenCalledTimes(1);
+    expect(stop).toHaveBeenCalledExactlyOnceWith();
     expect(watchResults.mock.calls.map(([id]) => id)).toEqual(['first', 'second']);
     router.fixture.destroy();
     expect(stop).toHaveBeenCalledTimes(2);
   });
 
-  function retryLiveResults(router: RouterTestingHarness, page: HTMLElement) {
+  function retryLiveResults(router: RouterTestingHarness, page: HTMLElement): Element {
     watchResults.mock.calls[0][2](false);
     router.detectChanges();
     const results = page.querySelector('app-survey-results')!;
@@ -246,12 +265,12 @@ describe('Survey detail route', () => {
     expect(complete.disabled).toBe(false);
     vi.advanceTimersByTime(5000);
     router.detectChanges();
-    expect(stop).toHaveBeenCalledTimes(1);
+    expect(stop).toHaveBeenCalledExactlyOnceWith('expired');
     expectEndedSurvey(page);
     expect(component.submission()).toBeNull();
   });
 
-  function expectEndedSurvey(page: HTMLElement) {
+  function expectEndedSurvey(page: HTMLElement): void {
     expect(page.querySelectorAll('article input:disabled')).toHaveLength(4);
     expect(page.querySelector('.complete')).toBeNull();
     expect(page.querySelector('.badge')?.textContent).toBe('Ended');
@@ -260,7 +279,7 @@ describe('Survey detail route', () => {
     expect(page.textContent).not.toContain('LIVE');
   }
 
-  async function openEndedSurvey() {
+  async function openEndedSurvey(): Promise<EndedPage> {
     const survey = createVotingSurvey('2020-07-04T12:00:00Z');
     const [first, multiple] = survey.questions;
     getSurveyById.mockResolvedValueOnce({
